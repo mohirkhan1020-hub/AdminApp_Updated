@@ -40,8 +40,7 @@ public class FirebaseHelper {
     public interface AppsCallback { void onLoaded(List<AppInfo> apps); void onError(String message); }
     public interface SettingsCallback { void onLoaded(int dailyLimitMin, String sleepStart, String sleepEnd, String pin); }
     public interface ProSettingsCallback {
-        void onLoaded(List<ScheduleRule> schedules, boolean guardSettings, boolean guardPlayStore,
-                      boolean autoLockNew, boolean blockNetworkToggles, boolean blockPowerMenu);
+        void onLoaded(List<ScheduleRule> schedules, boolean guardSettings, boolean guardPlayStore, boolean autoLockNew);
     }
     public interface MonitorPrefsCallback {
         void onLoaded(boolean monitorAllNotifs, List<String> alertKeywords);
@@ -163,8 +162,11 @@ public class FirebaseHelper {
                     if (Boolean.TRUE.equals(linked)) {
                         String name = snap.child("deviceName").getValue(String.class);
                         Long lastSeen = snap.child("lastSeen").getValue(Long.class);
-                        result.add(new ChildDevice(id, name != null ? name : "Child Phone",
-                                lastSeen != null ? lastSeen : 0L, true));
+                        Boolean onlineVal = snap.child("online").getValue(Boolean.class);
+                        ChildDevice dev = new ChildDevice(id, name != null ? name : "Child Phone",
+                                lastSeen != null ? lastSeen : 0L, true);
+                        dev.setOnlinePresence(Boolean.TRUE.equals(onlineVal));
+                        result.add(dev);
                     }
                     remaining[0]--;
                     if (remaining[0] == 0) callback.onLoaded(result);
@@ -291,14 +293,10 @@ public class FirebaseHelper {
                 boolean gs = Boolean.TRUE.equals(t.child("guardSettings").getValue(Boolean.class));
                 boolean gp = Boolean.TRUE.equals(t.child("guardPlayStore").getValue(Boolean.class));
                 boolean al = Boolean.TRUE.equals(t.child("autoLockNewApps").getValue(Boolean.class));
-                Boolean bnObj = t.child("blockNetworkToggles").getValue(Boolean.class);
-                Boolean bpObj = t.child("blockPowerMenu").getValue(Boolean.class);
-                boolean bn = (bnObj == null) || bnObj;
-                boolean bp = (bpObj == null) || bpObj;
-                callback.onLoaded(schedules, gs, gp, al, bn, bp);
+                callback.onLoaded(schedules, gs, gp, al);
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {
-                callback.onLoaded(new ArrayList<>(), false, false, false, true, true);
+                callback.onLoaded(new ArrayList<>(), false, false, false);
             }
         });
     }
@@ -343,66 +341,15 @@ public class FirebaseHelper {
 
     public void saveSchedulesAndTamper(String deviceId, List<ScheduleRule> schedules,
                                        boolean guardSettings, boolean guardPlayStore,
-                                       boolean autoLockNew, boolean blockNetworkToggles,
-                                       boolean blockPowerMenu, SimpleCallback callback) {
+                                       boolean autoLockNew, SimpleCallback callback) {
         Map<String, Object> tamper = new HashMap<>();
         tamper.put("guardSettings", guardSettings);
         tamper.put("guardPlayStore", guardPlayStore);
         tamper.put("autoLockNewApps", autoLockNew);
-        tamper.put("blockNetworkToggles", blockNetworkToggles);
-        tamper.put("blockPowerMenu", blockPowerMenu);
-
         Map<String, Object> updates = new HashMap<>();
         updates.put("schedules", schedules);
         updates.put("antiTamper", tamper);
         rootRef.child("settings").child(deviceId).updateChildren(updates)
-                .addOnSuccessListener(u -> {
-                    rootRef.child("commands").child(deviceId).child("blockNetworkToggles").setValue(blockNetworkToggles);
-                    rootRef.child("commands").child(deviceId).child("blockPowerMenu").setValue(blockPowerMenu);
-                    callback.onComplete(true, null);
-                })
-                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
-    }
-
-    public void sendNetworkToggleBlock(String deviceId, boolean block, SimpleCallback callback) {
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("settings/" + deviceId + "/antiTamper/blockNetworkToggles", block);
-        updates.put("commands/" + deviceId + "/blockNetworkToggles", block);
-        rootRef.updateChildren(updates)
-                .addOnSuccessListener(u -> callback.onComplete(true, null))
-                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
-    }
-
-    public void sendPowerMenuBlock(String deviceId, boolean block, SimpleCallback callback) {
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("settings/" + deviceId + "/antiTamper/blockPowerMenu", block);
-        updates.put("commands/" + deviceId + "/blockPowerMenu", block);
-        rootRef.updateChildren(updates)
-                .addOnSuccessListener(u -> callback.onComplete(true, null))
-                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
-    }
-
-    public void sendGoogleSearchBlock(String deviceId, boolean block, SimpleCallback callback) {
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("settings/" + deviceId + "/blockGoogleSearch", block);
-        updates.put("commands/" + deviceId + "/blockGoogleSearch", block);
-        rootRef.updateChildren(updates)
-                .addOnSuccessListener(u -> callback.onComplete(true, null))
-                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
-    }
-
-    public void sendRemoteWifiToggle(String deviceId, boolean enable, SimpleCallback callback) {
-        rootRef.child("commands").child(deviceId).child("wifiState").setValue(enable)
-                .addOnSuccessListener(u -> callback.onComplete(true, null))
-                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
-    }
-
-    public void publishChildAppUpdate(int versionCode, String apkUrl, SimpleCallback callback) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("versionCode", versionCode);
-        map.put("apkUrl", apkUrl);
-        map.put("updatedAt", ServerValue.TIMESTAMP);
-        rootRef.child("updates").child("childApp").setValue(map)
                 .addOnSuccessListener(u -> callback.onComplete(true, null))
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
@@ -483,6 +430,8 @@ public class FirebaseHelper {
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
 
+    // ==================== LIVE STREAM COMMANDS & LISTENERS ====================
+
     public void sendCameraCommand(String deviceId, boolean active, String facing, @Nullable SimpleCallback cb) {
         Map<String, Object> map = new HashMap<>();
         map.put("active", active);
@@ -524,6 +473,8 @@ public class FirebaseHelper {
     public void removeLiveStatusListener(String deviceId, String channel, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("liveStream").child(channel + "_status").removeEventListener(listener);
     }
+
+    // ==================== LOCATION & GEOFENCE ====================
 
     public void listenToLocation(String deviceId, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("location").addValueEventListener(listener);
@@ -568,6 +519,8 @@ public class FirebaseHelper {
     public void removeSafeZoneListener(String deviceId, ValueEventListener listener) {
         rootRef.child("settings").child(deviceId).child("safeZone").removeEventListener(listener);
     }
+
+    // ==================== USAGE & MONITORING ====================
 
     public void fetchUsageForDate(String deviceId, String date, UsageCallback callback) {
         rootRef.child("devices").child(deviceId).child("apps")
