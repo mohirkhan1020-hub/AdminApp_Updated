@@ -3,8 +3,6 @@ package com.example.adminapp.activities;
 import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -40,7 +38,6 @@ import java.util.Locale;
 public class WebSafetyActivity extends AppCompatActivity {
 
     public static final String EXTRA_DEVICE_ID = "extra_device_id";
-    private static final int MENU_QUICK_BLOCK_YT_GOOGLE = 9001;
 
     private String deviceId = "";
     private String selectedDate = "";
@@ -145,7 +142,7 @@ public class WebSafetyActivity extends AppCompatActivity {
                 currentBlockedDomains.add(domain);
                 settingsRef.child("blockedDomains").setValue(currentBlockedDomains);
                 etDomainInput.setText("");
-                Toast.makeText(this, "Domain blocked: " + domain, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Domain blocked!", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -167,42 +164,12 @@ public class WebSafetyActivity extends AppCompatActivity {
         listenToWebHistory(selectedDate);
     }
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, MENU_QUICK_BLOCK_YT_GOOGLE, 0, "Block YT & Google")
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == MENU_QUICK_BLOCK_YT_GOOGLE) {
-            String[] defaults = {"youtube.com", "m.youtube.com", "youtu.be", "google.com"};
-            for (String d : defaults) {
-                if (!currentBlockedDomains.contains(d)) {
-                    currentBlockedDomains.add(d);
-                }
-            }
-            settingsRef.child("blockedDomains").setValue(currentBlockedDomains);
-            FirebaseDatabase.getInstance().getReference("settings")
-                    .child(deviceId).child("blockGoogleSearch").setValue(true);
-            Toast.makeText(this, "YouTube ও Google Search সম্পূর্ণ ব্লক করা হয়েছে!", Toast.LENGTH_LONG).show();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
-
     private String cleanDomain(String raw) {
         if (raw == null) return "";
-        String cleaned = raw.trim().toLowerCase(Locale.ROOT)
+        return raw.trim().toLowerCase(Locale.ROOT)
                 .replace("https://", "")
                 .replace("http://", "")
                 .replace("www.", "");
-        int slashIdx = cleaned.indexOf('/');
-        if (slashIdx > 0) {
-            cleaned = cleaned.substring(0, slashIdx);
-        }
-        return cleaned;
     }
 
     private void saveCategories() {
