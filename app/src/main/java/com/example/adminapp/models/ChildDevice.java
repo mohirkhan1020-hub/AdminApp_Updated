@@ -1,11 +1,11 @@
 package com.example.adminapp.models;
 
-// Child phone model
 public class ChildDevice {
     private String deviceId;
     private String deviceName;
     private long lastSeen;
     private boolean linked;
+    private boolean onlinePresence;
 
     public ChildDevice() {}
 
@@ -28,8 +28,15 @@ public class ChildDevice {
     public boolean isLinked() { return linked; }
     public void setLinked(boolean linked) { this.linked = linked; }
 
-    // Online if seen within last 5 minutes
+    public boolean isOnlinePresence() { return onlinePresence; }
+    public void setOnlinePresence(boolean onlinePresence) { this.onlinePresence = onlinePresence; }
+
+    // Online if Firebase presence is connected OR seen within last 6 minutes
     public boolean isOnline() {
-        return lastSeen > 0 && (System.currentTimeMillis() - lastSeen) < 5 * 60 * 1000L;
+        long age = System.currentTimeMillis() - lastSeen;
+        if (onlinePresence && (lastSeen == 0 || age < 30 * 60 * 1000L)) {
+            return true;
+        }
+        return lastSeen > 0 && age < 6 * 60 * 1000L;
     }
 }
