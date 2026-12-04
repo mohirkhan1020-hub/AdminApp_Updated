@@ -635,4 +635,26 @@ public class FirebaseHelper {
         if (!key.contains(".")) return key.replace("_", ".");
         return key;
     }
+
+    public void listenToShieldSettings(String deviceId, ValueEventListener listener) {
+        rootRef.child("settings").child(deviceId).child("antiTamper").addValueEventListener(listener);
+    }
+
+    public void removeShieldSettingsListener(String deviceId, ValueEventListener listener) {
+        rootRef.child("settings").child(deviceId).child("antiTamper").removeEventListener(listener);
+    }
+
+    public void setShieldFlag(String deviceId, String key, boolean value, @Nullable SimpleCallback callback) {
+        if (TextUtils.isEmpty(deviceId) || TextUtils.isEmpty(key)) {
+            if (callback != null) callback.onComplete(false, "Invalid device");
+            return;
+        }
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("settings/" + deviceId + "/antiTamper/" + key, value);
+        updates.put("commands/" + deviceId + "/" + key, value);
+        rootRef.updateChildren(updates)
+                .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
+    }
+
 }
