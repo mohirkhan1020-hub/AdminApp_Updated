@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="modern_bg_page">#F1F5F9</color>
+    <color name="modern_surface">#FFFFFF</color>
+    <color name="modern_primary">#4F46E5</color>
+    <color name="modern_primary_dark">#3730A3</color>
+    <color name="modern_accent_emerald">#059669</color>
+    <color name="modern_accent_rose">#E11D48</color>
+    <color name="modern_accent_amber">#D97706</color>
+    <color name="modern_text_primary">#0F172A</color>
+    <color name="modern_text_secondary">#475569</color>
+    <color name="modern_border">#E2E8F0</color>
+</resources>
