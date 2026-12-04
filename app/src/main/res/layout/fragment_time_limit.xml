@@ -3,25 +3,20 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/modern_bg_page"
-    android:fillViewport="true">
+    android:background="#F8FAFC">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="14dp"
-        android:paddingBottom="28dp">
+        android:padding="16dp">
 
-        <!-- ১. Daily Limit & Bedtime Card -->
+        <!-- 1. Daily Screen Time Limit -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp"
-            app:strokeColor="@color/modern_border"
-            app:strokeWidth="1dp">
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -33,34 +28,39 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⏱️ Daily Screen Time Limit"
-                    android:textColor="@color/modern_text_primary"
+                    android:text="Daily Screen Time Limit"
+                    android:textColor="#0F172A"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <com.example.adminapp.utils.CircularSliderView
-                    android:id="@+id/circularSlider"
-                    android:layout_width="200dp"
-                    android:layout_height="200dp"
-                    android:layout_marginTop="12dp" />
+                <FrameLayout
+                    android:layout_width="210dp"
+                    android:layout_height="210dp"
+                    android:layout_marginTop="12dp">
+
+                    <com.example.adminapp.utils.CircularSliderView
+                        android:id="@+id/circularSlider"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <TextView
+                        android:id="@+id/tvLimitMinutes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="120 min"
+                        android:textColor="#0F172A"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
 
                 <TextView
-                    android:id="@+id/tvLimitMinutes"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="120 minutes"
-                    android:textColor="@color/modern_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="🌙 Bedtime / Sleep Lock Schedule"
-                    android:textColor="@color/modern_text_secondary"
-                    android:textSize="12sp"
+                    android:layout_marginTop="12dp"
+                    android:text="Bedtime / Sleep Schedule"
+                    android:textColor="#334155"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -71,27 +71,20 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSleepStart"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:text="22:00"
-                        android:textColor="@color/modern_primary"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/modern_border" />
+                        android:layout_marginEnd="8dp"
+                        android:text="22:00" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSleepEnd"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
                         android:layout_weight="1"
-                        android:text="07:00"
-                        android:textColor="@color/modern_primary"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="@color/modern_border" />
+                        android:text="07:00" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -99,22 +92,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Save Time Limit &amp; Bedtime"
-                    app:backgroundTint="@color/modern_primary"
-                    app:cornerRadius="14dp" />
+                    android:text="Save Time Limit &amp; Bedtime" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ২. Custom Downtime Schedules -->
+        <!-- 2. Multi-Schedule Downtime Manager -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp"
-            app:strokeColor="@color/modern_border"
-            app:strokeWidth="1dp">
+            android:layout_marginTop="14dp"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -132,49 +120,45 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="📅 Custom Downtime Slots"
-                        android:textColor="@color/modern_text_primary"
-                        android:textSize="15sp"
+                        android:text="Downtime Schedules"
+                        android:textColor="#0F172A"
+                        android:textSize="16sp"
                         android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAddDowntime"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="+ Add Slot"
-                        android:textSize="12sp"
-                        app:cornerRadius="12dp" />
+                        android:text="+ Add" />
                 </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvNoDowntimes"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="No extra downtime schedules set."
-                    android:textColor="@color/modern_text_secondary"
+                    android:layout_marginTop="6dp"
+                    android:text="No extra downtime slots added (e.g. School, Study)."
+                    android:textColor="#64748B"
                     android:textSize="12sp" />
 
                 <LinearLayout
                     android:id="@+id/layoutDowntimeList"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="vertical" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ৩. Security & Anti-Tamper Controls -->
+        <!-- 3. Security, Anti-Tamper & Monitoring Prefs -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="2dp"
-            app:strokeColor="@color/modern_border"
-            app:strokeWidth="1dp">
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="24dp"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="2dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -185,82 +169,44 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:text="🛡️ Anti-Tamper &amp; Bypass Protection"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="15sp"
+                    android:text="Anti-Tamper &amp; Monitoring"
+                    android:textColor="#0F172A"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchBlockNetworkToggles"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Lock Wi-Fi &amp; Mobile Data Toggles"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchBlockPowerMenu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Lock Power Button (Block Shutdown/Restart)"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchBlockGoogleSearch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:checked="false"
-                    android:text="Block Google Search App Completely"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/switchGuardSettings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Guard Settings &amp; Prevent Uninstall"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="8dp"
+                    android:text="Guard Settings / App Uninstall" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/switchGuardPlayStore"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Lock Google Play Store"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
+                    android:text="Lock Google Play Store" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/switchAutoLockNew"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Auto-Lock Newly Installed Apps"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
+                    android:text="Auto-Lock Newly Installed Apps" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
                     android:id="@+id/switchMonitorAllNotifs"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="Monitor All App Notifications"
-                    android:textColor="@color/modern_text_primary"
-                    android:textSize="13sp" />
+                    android:text="Monitor All App Notifications" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSaveTamperGuard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Save Security &amp; Downtime Rules"
-                    app:backgroundTint="@color/modern_accent_emerald"
-                    app:cornerRadius="14dp" />
+                    android:layout_marginTop="10dp"
+                    android:text="Save Security &amp; Downtime" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
