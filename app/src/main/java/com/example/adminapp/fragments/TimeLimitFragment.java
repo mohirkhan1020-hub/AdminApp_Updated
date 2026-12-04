@@ -24,10 +24,6 @@ import com.example.adminapp.utils.FirebaseHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
-import com.google.firebase.database.DataSnapshot;
-import com.google.firebase.database.DatabaseError;
-import com.google.firebase.database.FirebaseDatabase;
-import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +38,6 @@ public class TimeLimitFragment extends Fragment {
     private TextView tvLimitMinutes, tvNoDowntimes;
     private MaterialButton btnSleepStart, btnSleepEnd;
     private SwitchMaterial switchGuardSettings, switchGuardPlayStore, switchAutoLockNew, switchMonitorAllNotifs;
-    private SwitchMaterial switchBlockNetworkToggles, switchBlockPowerMenu, switchBlockGoogleSearch;
     private LinearLayout layoutDowntimeList;
 
     private String sleepStart = "22:00";
@@ -83,10 +78,6 @@ public class TimeLimitFragment extends Fragment {
         tvNoDowntimes = view.findViewById(R.id.tvNoDowntimes);
         layoutDowntimeList = view.findViewById(R.id.layoutDowntimeList);
 
-        switchBlockNetworkToggles = view.findViewById(R.id.switchBlockNetworkToggles);
-        switchBlockPowerMenu = view.findViewById(R.id.switchBlockPowerMenu);
-        switchBlockGoogleSearch = view.findViewById(R.id.switchBlockGoogleSearch);
-
         switchGuardSettings = view.findViewById(R.id.switchGuardSettings);
         switchGuardPlayStore = view.findViewById(R.id.switchGuardPlayStore);
         switchAutoLockNew = view.findViewById(R.id.switchAutoLockNew);
@@ -105,26 +96,14 @@ public class TimeLimitFragment extends Fragment {
             btnSleepEnd.setText(sleepEnd);
         });
 
-        firebaseHelper.fetchProScheduleAndTamper(deviceId, (schedules, guardSettings, guardPlayStore, autoLockNew, blockNet, blockPower) -> {
+        firebaseHelper.fetchProScheduleAndTamper(deviceId, (schedules, guardSettings, guardPlayStore, autoLockNew) -> {
             if (!isAdded()) return;
             existingSchedules = schedules != null ? new ArrayList<>(schedules) : new ArrayList<>();
             switchGuardSettings.setChecked(guardSettings);
             switchGuardPlayStore.setChecked(guardPlayStore);
             switchAutoLockNew.setChecked(autoLockNew);
-            if (switchBlockNetworkToggles != null) switchBlockNetworkToggles.setChecked(blockNet);
-            if (switchBlockPowerMenu != null) switchBlockPowerMenu.setChecked(blockPower);
             renderDowntimeList();
         });
-
-        FirebaseDatabase.getInstance().getReference("settings").child(deviceId).child("blockGoogleSearch")
-                .addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
-                        if (isAdded() && switchBlockGoogleSearch != null) {
-                            switchBlockGoogleSearch.setChecked(Boolean.TRUE.equals(snapshot.getValue(Boolean.class)));
-                        }
-                    }
-                    @Override public void onCancelled(@NonNull DatabaseError error) {}
-                });
 
         firebaseHelper.fetchMonitorPrefs(deviceId, (monAll, kws) -> {
             if (!isAdded()) return;
@@ -159,25 +138,17 @@ public class TimeLimitFragment extends Fragment {
     }
 
     private void saveAllSecurityAndDowntime() {
-        boolean blockNet = switchBlockNetworkToggles != null ? switchBlockNetworkToggles.isChecked() : true;
-        boolean blockPower = switchBlockPowerMenu != null ? switchBlockPowerMenu.isChecked() : true;
-        boolean blockGoogle = switchBlockGoogleSearch != null && switchBlockGoogleSearch.isChecked();
-
-        firebaseHelper.sendGoogleSearchBlock(deviceId, blockGoogle, (gOk, gMsg) -> {});
-
         firebaseHelper.saveSchedulesAndTamper(
                 deviceId,
                 existingSchedules,
                 switchGuardSettings.isChecked(),
                 switchGuardPlayStore.isChecked(),
                 switchAutoLockNew.isChecked(),
-                blockNet,
-                blockPower,
                 (ok, msg) -> {
                     firebaseHelper.saveMonitorPrefs(deviceId, switchMonitorAllNotifs.isChecked(), existingKeywords, (ok2, m2) -> {
                         if (isAdded()) {
                             Toast.makeText(requireContext(),
-                                    ok ? "নিরাপত্তা ও সময়সীমা সেটিংস সেভ হয়েছে!" : msg,
+                                    ok ? "Downtime & security settings saved!" : msg,
                                     Toast.LENGTH_SHORT).show();
                         }
                     });
