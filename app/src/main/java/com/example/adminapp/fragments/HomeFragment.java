@@ -3,6 +3,7 @@ package com.example.adminapp.fragments;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,6 +34,7 @@ import com.example.adminapp.utils.FirebaseHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
@@ -58,7 +60,9 @@ public class HomeFragment extends Fragment {
     private TextView tvInstantBlockStatus;
     private MaterialCardView cardTimeRequest, cardInstantBlock;
     private FirebaseHelper firebaseHelper;
-    private ValueEventListener deviceListener, requestListener, instantBlockListener;
+    private ValueEventListener deviceListener, requestListener, instantBlockListener, shieldListener;
+    private SwitchMaterial switchWifiLock, switchDataLock, switchPowerLock, switchAntiUninstall, switchQsIconsLock;
+    private boolean isUpdatingShieldUi = false;
     private UnlockRequest pendingRequest = null;
     private boolean instantBlockEnabled = false;
 
@@ -196,6 +200,7 @@ public class HomeFragment extends Fragment {
         btnApproveApp.setOnClickListener(v -> handleAppApproval(true));
         btnRejectApp.setOnClickListener(v -> handleAppApproval(false));
 
+        setupShieldSwitches(view);
         loadSummaryAndStatus();
         listenForPendingRequests();
         listenForPendingAppApprovals();
@@ -356,6 +361,85 @@ public class HomeFragment extends Fragment {
         firebaseHelper.listenToTimeRequests(deviceId, requestListener);
     }
 
+
+    private void setupShieldSwitches(View view) {
+        switchWifiLock = view.findViewById(R.id.switchWifiLock);
+        switchDataLock = view.findViewById(R.id.switchDataLock);
+        switchPowerLock = view.findViewById(R.id.switchPowerLock);
+        switchAntiUninstall = view.findViewById(R.id.switchAntiUninstall);
+        switchQsIconsLock = view.findViewById(R.id.switchQsIconsLock);
+
+        if (switchWifiLock != null) {
+            switchWifiLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingShieldUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockWifiToggle", checked, null);
+                boolean anyNet = checked || (switchDataLock != null && switchDataLock.isChecked());
+                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
+                Toast.makeText(requireContext(), checked ? "Wi-Fi Lock Enabled" : "Wi-Fi Lock Disabled", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (switchDataLock != null) {
+            switchDataLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingShieldUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockDataToggle", checked, null);
+                boolean anyNet = checked || (switchWifiLock != null && switchWifiLock.isChecked());
+                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
+                Toast.makeText(requireContext(), checked ? "Mobile Data Lock Enabled" : "Mobile Data Lock Disabled", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (switchPowerLock != null) {
+            switchPowerLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingShieldUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockPowerMenu", checked, null);
+                Toast.makeText(requireContext(), checked ? "Power Button Lock Enabled" : "Power Button Lock Disabled", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (switchAntiUninstall != null) {
+            switchAntiUninstall.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingShieldUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "preventUninstall", checked, null);
+                firebaseHelper.setShieldFlag(deviceId, "guardSettings", checked, null);
+                Toast.makeText(requireContext(), checked ? "Anti-Delete Lock Enabled" : "Anti-Delete Lock Disabled", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (switchQsIconsLock != null) {
+            switchQsIconsLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingShieldUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockQuickSettingsIcons", checked, null);
+                Toast.makeText(requireContext(), checked ? "Quick Settings Shield Enabled" : "Quick Settings Shield Disabled", Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        shieldListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot s) {
+                if (!isAdded()) return;
+                isUpdatingShieldUi = true;
+                Boolean bn = s.child("blockNetworkToggles").getValue(Boolean.class);
+                Boolean bw = s.child("blockWifiToggle").getValue(Boolean.class);
+                Boolean bd = s.child("blockDataToggle").getValue(Boolean.class);
+                Boolean bp = s.child("blockPowerMenu").getValue(Boolean.class);
+                Boolean pu = s.child("preventUninstall").getValue(Boolean.class);
+                Boolean bq = s.child("blockQuickSettingsIcons").getValue(Boolean.class);
+
+                boolean wifiOn = bw != null ? bw : (bn == null || bn);
+                boolean dataOn = bd != null ? bd : (bn == null || bn);
+                boolean powerOn = bp == null || bp;
+                boolean uninstallOn = pu == null || pu;
+                boolean qsOn = bq == null || bq;
+
+                if (switchWifiLock != null) switchWifiLock.setChecked(wifiOn);
+                if (switchDataLock != null) switchDataLock.setChecked(dataOn);
+                if (switchPowerLock != null) switchPowerLock.setChecked(powerOn);
+                if (switchAntiUninstall != null) switchAntiUninstall.setChecked(uninstallOn);
+                if (switchQsIconsLock != null) switchQsIconsLock.setChecked(qsOn);
+                isUpdatingShieldUi = false;
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        firebaseHelper.listenToShieldSettings(deviceId, shieldListener);
+    }
+
     private void loadSummaryAndStatus() {
         firebaseHelper.fetchSettings(deviceId, (limitMin, start, end, pin) -> {
             if (!isAdded()) return;
@@ -370,10 +454,13 @@ public class HomeFragment extends Fragment {
                     deviceName = name;
                     tvChildNameHeader.setText(name);
                 }
+                Boolean onlinePresence = snapshot.child("online").getValue(Boolean.class);
                 Long lastSeen = snapshot.child("lastSeen").getValue(Long.class);
-                boolean online = lastSeen != null && (System.currentTimeMillis() - lastSeen) < 5 * 60 * 1000L;
+                long age = lastSeen != null ? (System.currentTimeMillis() - lastSeen) : Long.MAX_VALUE;
+                boolean online = (Boolean.TRUE.equals(onlinePresence) && (lastSeen == null || age < 30 * 60 * 1000L))
+                        || (lastSeen != null && age < 6 * 60 * 1000L);
 
-                tvChildStatusBadge.setText(online ? R.string.status_online : R.string.status_offline);
+                tvChildStatusBadge.setText(online ? "● Online" : "○ Offline");
                 tvChildStatusBadge.setBackgroundResource(online ? R.drawable.bg_badge_online : R.drawable.bg_badge_offline);
                 tvChildStatusBadge.setTextColor(ContextCompat.getColor(
                         requireContext(), online ? R.color.colorAccent : R.color.colorOfflineGray));
@@ -385,8 +472,11 @@ public class HomeFragment extends Fragment {
                     boolean charging = Boolean.TRUE.equals(tel.child("charging").getValue(Boolean.class));
                     String net = tel.child("network").getValue(String.class);
                     if (bat >= 0) {
-                        tvTelemetryStatus.setText(getString(R.string.telemetry_format,
-                                bat, charging ? "⚡" : "", net != null ? net : "Online"));
+                        CharSequence seenRel = lastSeen != null && lastSeen > 0
+                                ? DateUtils.getRelativeTimeSpanString(lastSeen, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                                : "Just now";
+                        tvTelemetryStatus.setText("🔋 " + bat + "%" + (charging ? "⚡" : "")
+                                + " • " + (net != null ? net : "Online") + " • Sync: " + seenRel);
                     }
                 }
 
@@ -446,6 +536,10 @@ public class HomeFragment extends Fragment {
         if (instantBlockListener != null) {
             firebaseHelper.removeInstantBlockListener(deviceId, instantBlockListener);
             instantBlockListener = null;
+        }
+        if (shieldListener != null) {
+            firebaseHelper.removeShieldSettingsListener(deviceId, shieldListener);
+            shieldListener = null;
         }
         if (appApprovalsRef != null && appApprovalsListener != null) {
             appApprovalsRef.removeEventListener(appApprovalsListener);
