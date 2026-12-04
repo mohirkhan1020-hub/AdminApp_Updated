@@ -59,11 +59,11 @@ public class DeviceAdapter extends RecyclerView.Adapter<DeviceAdapter.DeviceVH> 
         }
 
         if (device.isOnline()) {
-            holder.tvStatusBadge.setText(R.string.status_online);
+            holder.tvStatusBadge.setText("● Online");
             holder.tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_online);
             holder.tvStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.colorAccent));
         } else {
-            holder.tvStatusBadge.setText(R.string.status_offline);
+            holder.tvStatusBadge.setText("○ Offline");
             holder.tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_offline);
             holder.tvStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.colorOfflineGray));
         }
