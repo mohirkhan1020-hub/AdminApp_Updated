@@ -31,7 +31,6 @@ public class ChildDevice {
     public boolean isOnlinePresence() { return onlinePresence; }
     public void setOnlinePresence(boolean onlinePresence) { this.onlinePresence = onlinePresence; }
 
-    // Online if Firebase presence is connected OR seen within last 6 minutes
     public boolean isOnline() {
         long age = System.currentTimeMillis() - lastSeen;
         if (onlinePresence && (lastSeen == 0 || age < 30 * 60 * 1000L)) {
