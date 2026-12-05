@@ -60,19 +60,23 @@ public class HomeFragment extends Fragment {
     private TextView tvInstantBlockStatus;
     private MaterialCardView cardTimeRequest, cardInstantBlock;
     private FirebaseHelper firebaseHelper;
-    private ValueEventListener deviceListener, requestListener, instantBlockListener, shieldListener;
-    private SwitchMaterial switchWifiLock, switchDataLock, switchPowerLock, switchAntiUninstall, switchQsIconsLock;
-    private boolean isUpdatingShieldUi = false;
+
+    private ValueEventListener deviceListener, requestListener, instantBlockListener, allSettingsListener;
     private UnlockRequest pendingRequest = null;
     private boolean instantBlockEnabled = false;
+    private boolean isUpdatingUi = false;
+
+    private SwitchMaterial switchInstantBlock, switchWifiLock, switchDataLock, switchRemoteWifi;
+    private SwitchMaterial switchPowerLock, switchAntiUninstall, switchQsIconsLock;
+    private SwitchMaterial switchGoogleSearchBlock, switchGuardSettingsHome, switchGuardPlayStoreHome;
+    private SwitchMaterial switchAutoLockNewHome, switchAdultWebHome, switchBlockUnknownCallsHome;
+    private SwitchMaterial switchMonitorAllNotifsHome;
 
     private MaterialCardView cardAppApproval;
     private TextView tvAppApprovalTitle;
     private DatabaseReference appApprovalsRef;
     private ValueEventListener appApprovalsListener;
-    private String pendingAppKey = "";
-    private String pendingAppPackage = "";
-    private String pendingAppName = "";
+    private String pendingAppKey = "", pendingAppPackage = "", pendingAppName = "";
 
     public static HomeFragment newInstance(String deviceId, String deviceName) {
         HomeFragment f = new HomeFragment();
@@ -117,6 +121,9 @@ public class HomeFragment extends Fragment {
 
         tvChildNameHeader.setText(deviceName);
 
+        cardInstantBlock = view.findViewById(R.id.cardInstantBlock);
+        tvInstantBlockStatus = view.findViewById(R.id.tvInstantBlockStatus);
+
         MaterialCardView cardLockNow = view.findViewById(R.id.cardLockNow);
         MaterialCardView cardTimeLimit = view.findViewById(R.id.cardTimeLimit);
         MaterialCardView cardBlockApps = view.findViewById(R.id.cardBlockApps);
@@ -127,10 +134,6 @@ public class HomeFragment extends Fragment {
         MaterialCardView cardWebSafety = view.findViewById(R.id.cardWebSafety);
         MaterialCardView cardCallMonitor = view.findViewById(R.id.cardCallMonitor);
         MaterialCardView cardYoutubeMonitor = view.findViewById(R.id.cardYoutubeMonitor);
-
-        // New cards injected in fragment_home.xml
-        cardInstantBlock = view.findViewById(R.id.cardInstantBlock);
-        tvInstantBlockStatus = view.findViewById(R.id.tvInstantBlockStatus);
         MaterialCardView cardTodaysEvents = view.findViewById(R.id.cardTodaysEvents);
         MaterialCardView cardRemoteCamera = view.findViewById(R.id.cardRemoteCamera);
         MaterialCardView cardScreenMirror = view.findViewById(R.id.cardScreenMirror);
@@ -149,13 +152,9 @@ public class HomeFragment extends Fragment {
         cardViewReport.setOnClickListener(v -> {
             if (getActivity() instanceof DashboardActivity) ((DashboardActivity) getActivity()).switchTab(R.id.nav_reports);
         });
-
         cardRingSiren.setOnClickListener(v ->
                 firebaseHelper.sendRemoteSiren(deviceId, (ok, msg) -> {
-                    if (isAdded()) {
-                        Toast.makeText(requireContext(),
-                                ok ? getString(R.string.msg_siren_sent) : msg, Toast.LENGTH_SHORT).show();
-                    }
+                    if (isAdded()) Toast.makeText(requireContext(), ok ? getString(R.string.msg_siren_sent) : msg, Toast.LENGTH_SHORT).show();
                 }));
 
         cardLiveLocation.setOnClickListener(v -> {
@@ -169,42 +168,197 @@ public class HomeFragment extends Fragment {
         cardWebSafety.setOnClickListener(v -> openActivity(WebSafetyActivity.class, WebSafetyActivity.EXTRA_DEVICE_ID));
         cardCallMonitor.setOnClickListener(v -> openActivity(CallMonitorActivity.class, CallMonitorActivity.EXTRA_DEVICE_ID));
         cardYoutubeMonitor.setOnClickListener(v -> openActivity(YoutubeMonitorActivity.class, YoutubeMonitorActivity.EXTRA_DEVICE_ID));
-
-        if (cardInstantBlock != null) {
-            cardInstantBlock.setOnClickListener(v -> toggleInstantBlock());
-        }
-        if (cardTodaysEvents != null) {
-            cardTodaysEvents.setOnClickListener(v -> openActivity(TodaysEventsActivity.class, TodaysEventsActivity.EXTRA_DEVICE_ID));
-        }
-        if (cardRemoteCamera != null) {
-            cardRemoteCamera.setOnClickListener(v -> openActivity(RemoteCameraActivity.class, RemoteCameraActivity.EXTRA_DEVICE_ID));
-        }
-        if (cardScreenMirror != null) {
-            cardScreenMirror.setOnClickListener(v -> openActivity(ScreenMirrorActivity.class, ScreenMirrorActivity.EXTRA_DEVICE_ID));
-        }
-        if (cardOneWayAudio != null) {
-            cardOneWayAudio.setOnClickListener(v -> openActivity(OneWayAudioActivity.class, OneWayAudioActivity.EXTRA_DEVICE_ID));
-        }
-        if (cardNotifications != null) {
-            cardNotifications.setOnClickListener(v -> openActivity(NotificationsMonitorActivity.class, NotificationsMonitorActivity.EXTRA_DEVICE_ID));
-        }
-        if (cardSocialAlerts != null) {
-            cardSocialAlerts.setOnClickListener(v -> openActivity(SocialAlertsActivity.class, SocialAlertsActivity.EXTRA_DEVICE_ID));
-        }
-        if (cardFlaggedImages != null) {
-            cardFlaggedImages.setOnClickListener(v -> openActivity(FlaggedImagesActivity.class, FlaggedImagesActivity.EXTRA_DEVICE_ID));
-        }
+        cardTodaysEvents.setOnClickListener(v -> openActivity(TodaysEventsActivity.class, TodaysEventsActivity.EXTRA_DEVICE_ID));
+        cardRemoteCamera.setOnClickListener(v -> openActivity(RemoteCameraActivity.class, RemoteCameraActivity.EXTRA_DEVICE_ID));
+        cardScreenMirror.setOnClickListener(v -> openActivity(ScreenMirrorActivity.class, ScreenMirrorActivity.EXTRA_DEVICE_ID));
+        cardOneWayAudio.setOnClickListener(v -> openActivity(OneWayAudioActivity.class, OneWayAudioActivity.EXTRA_DEVICE_ID));
+        cardNotifications.setOnClickListener(v -> openActivity(NotificationsMonitorActivity.class, NotificationsMonitorActivity.EXTRA_DEVICE_ID));
+        cardSocialAlerts.setOnClickListener(v -> openActivity(SocialAlertsActivity.class, SocialAlertsActivity.EXTRA_DEVICE_ID));
+        cardFlaggedImages.setOnClickListener(v -> openActivity(FlaggedImagesActivity.class, FlaggedImagesActivity.EXTRA_DEVICE_ID));
 
         btnApproveRequest.setOnClickListener(v -> handlePendingRequest(true));
         btnRejectRequest.setOnClickListener(v -> handlePendingRequest(false));
         btnApproveApp.setOnClickListener(v -> handleAppApproval(true));
         btnRejectApp.setOnClickListener(v -> handleAppApproval(false));
 
-        setupShieldSwitches(view);
+        setupAllControlSwitches(view);
         loadSummaryAndStatus();
         listenForPendingRequests();
         listenForPendingAppApprovals();
         listenToInstantBlock();
+    }
+
+    private void setupAllControlSwitches(View view) {
+        switchInstantBlock = view.findViewById(R.id.switchInstantBlock);
+        switchWifiLock = view.findViewById(R.id.switchWifiLock);
+        switchDataLock = view.findViewById(R.id.switchDataLock);
+        switchRemoteWifi = view.findViewById(R.id.switchRemoteWifi);
+        switchPowerLock = view.findViewById(R.id.switchPowerLock);
+        switchAntiUninstall = view.findViewById(R.id.switchAntiUninstall);
+        switchQsIconsLock = view.findViewById(R.id.switchQsIconsLock);
+        switchGoogleSearchBlock = view.findViewById(R.id.switchGoogleSearchBlock);
+        switchGuardSettingsHome = view.findViewById(R.id.switchGuardSettingsHome);
+        switchGuardPlayStoreHome = view.findViewById(R.id.switchGuardPlayStoreHome);
+        switchAutoLockNewHome = view.findViewById(R.id.switchAutoLockNewHome);
+        switchAdultWebHome = view.findViewById(R.id.switchAdultWebHome);
+        switchBlockUnknownCallsHome = view.findViewById(R.id.switchBlockUnknownCallsHome);
+        switchMonitorAllNotifsHome = view.findViewById(R.id.switchMonitorAllNotifsHome);
+
+        if (switchInstantBlock != null) {
+            switchInstantBlock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.sendInstantBlock(deviceId, checked, (ok, msg) -> {
+                    if (isAdded()) Toast.makeText(requireContext(),
+                            checked ? "Device Instant Blocked!" : "Instant Block Lifted", Toast.LENGTH_SHORT).show();
+                });
+            });
+        }
+        if (cardInstantBlock != null) {
+            cardInstantBlock.setOnClickListener(v -> {
+                if (switchInstantBlock != null) switchInstantBlock.setChecked(!instantBlockEnabled);
+            });
+        }
+
+        if (switchWifiLock != null) {
+            switchWifiLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockWifiToggle", checked, null);
+                boolean anyNet = checked || (switchDataLock != null && switchDataLock.isChecked());
+                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
+                toast(checked ? "Wi-Fi Lock ON" : "Wi-Fi Lock OFF");
+            });
+        }
+        if (switchDataLock != null) {
+            switchDataLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockDataToggle", checked, null);
+                boolean anyNet = checked || (switchWifiLock != null && switchWifiLock.isChecked());
+                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
+                toast(checked ? "Mobile Data Lock ON" : "Mobile Data Lock OFF");
+            });
+        }
+        if (switchRemoteWifi != null) {
+            switchRemoteWifi.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.sendRemoteWifiToggle(deviceId, checked, null);
+                toast(checked ? "Remote Wi-Fi ON command sent" : "Remote Wi-Fi OFF command sent");
+            });
+        }
+        if (switchPowerLock != null) {
+            switchPowerLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockPowerMenu", checked, null);
+                toast(checked ? "Power Button Lock ON" : "Power Button Lock OFF");
+            });
+        }
+        if (switchAntiUninstall != null) {
+            switchAntiUninstall.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "preventUninstall", checked, null);
+                toast(checked ? "Anti-Delete Protection ON" : "Anti-Delete Protection OFF");
+            });
+        }
+        if (switchQsIconsLock != null) {
+            switchQsIconsLock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "blockQuickSettingsIcons", checked, null);
+                toast(checked ? "Quick Settings Shield ON" : "Quick Settings Shield OFF");
+            });
+        }
+        if (switchGoogleSearchBlock != null) {
+            switchGoogleSearchBlock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.sendGoogleSearchBlock(deviceId, checked, null);
+                toast(checked ? "Google Search Blocked" : "Google Search Allowed");
+            });
+        }
+        if (switchGuardSettingsHome != null) {
+            switchGuardSettingsHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "guardSettings", checked, null);
+                toast(checked ? "Settings Guard ON" : "Settings Guard OFF");
+            });
+        }
+        if (switchGuardPlayStoreHome != null) {
+            switchGuardPlayStoreHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "guardPlayStore", checked, null);
+                toast(checked ? "Play Store Locked" : "Play Store Unlocked");
+            });
+        }
+        if (switchAutoLockNewHome != null) {
+            switchAutoLockNewHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "autoLockNewApps", checked, null);
+                toast(checked ? "Auto-Lock New Apps ON" : "Auto-Lock New Apps OFF");
+            });
+        }
+        if (switchAdultWebHome != null) {
+            switchAdultWebHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setSettingPathBoolean(deviceId, "webSafety/blockAdultSites", checked, null);
+                toast(checked ? "Adult Web Filter ON" : "Adult Web Filter OFF");
+            });
+        }
+        if (switchBlockUnknownCallsHome != null) {
+            switchBlockUnknownCallsHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setSettingPathBoolean(deviceId, "blockUnknownCalls", checked, null);
+                toast(checked ? "Unknown Caller Block ON" : "Unknown Caller Block OFF");
+            });
+        }
+        if (switchMonitorAllNotifsHome != null) {
+            switchMonitorAllNotifsHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setSettingPathBoolean(deviceId, "monitorAllNotifications", checked, null);
+                toast(checked ? "All Notifications Monitor ON" : "All Notifications Monitor OFF");
+            });
+        }
+
+        allSettingsListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!isAdded()) return;
+                isUpdatingUi = true;
+                DataSnapshot t = snapshot.child("antiTamper");
+                Boolean bn = t.child("blockNetworkToggles").getValue(Boolean.class);
+                Boolean bw = t.child("blockWifiToggle").getValue(Boolean.class);
+                Boolean bd = t.child("blockDataToggle").getValue(Boolean.class);
+                Boolean bp = t.child("blockPowerMenu").getValue(Boolean.class);
+                Boolean pu = t.child("preventUninstall").getValue(Boolean.class);
+                Boolean bq = t.child("blockQuickSettingsIcons").getValue(Boolean.class);
+                Boolean gs = t.child("guardSettings").getValue(Boolean.class);
+                Boolean gp = t.child("guardPlayStore").getValue(Boolean.class);
+                Boolean al = t.child("autoLockNewApps").getValue(Boolean.class);
+
+                Boolean remoteWifi = snapshot.child("remoteWifiEnabled").getValue(Boolean.class);
+                Boolean googleBlk = snapshot.child("blockGoogleSearch").getValue(Boolean.class);
+                Boolean adultBlk = snapshot.child("webSafety").child("blockAdultSites").getValue(Boolean.class);
+                Boolean unkCall = snapshot.child("blockUnknownCalls").getValue(Boolean.class);
+                Boolean monNotif = snapshot.child("monitorAllNotifications").getValue(Boolean.class);
+
+                if (switchWifiLock != null) switchWifiLock.setChecked(bw != null ? bw : (bn == null || bn));
+                if (switchDataLock != null) switchDataLock.setChecked(bd != null ? bd : (bn == null || bn));
+                if (switchRemoteWifi != null) switchRemoteWifi.setChecked(remoteWifi == null || remoteWifi);
+                if (switchPowerLock != null) switchPowerLock.setChecked(bp == null || bp);
+                if (switchAntiUninstall != null) switchAntiUninstall.setChecked(pu == null || pu);
+                if (switchQsIconsLock != null) switchQsIconsLock.setChecked(bq == null || bq);
+                if (switchGoogleSearchBlock != null) switchGoogleSearchBlock.setChecked(Boolean.TRUE.equals(googleBlk));
+                if (switchGuardSettingsHome != null) switchGuardSettingsHome.setChecked(gs == null || gs);
+                if (switchGuardPlayStoreHome != null) switchGuardPlayStoreHome.setChecked(Boolean.TRUE.equals(gp));
+                if (switchAutoLockNewHome != null) switchAutoLockNewHome.setChecked(Boolean.TRUE.equals(al));
+                if (switchAdultWebHome != null) switchAdultWebHome.setChecked(adultBlk == null || adultBlk);
+                if (switchBlockUnknownCallsHome != null) switchBlockUnknownCallsHome.setChecked(Boolean.TRUE.equals(unkCall));
+                if (switchMonitorAllNotifsHome != null) switchMonitorAllNotifsHome.setChecked(monNotif == null || monNotif);
+                isUpdatingUi = false;
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        firebaseHelper.listenToAllDeviceSettings(deviceId, allSettingsListener);
+    }
+
+    private void toast(String msg) {
+        if (isAdded()) Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
     }
 
     private void openActivity(Class<?> cls, String extraKey) {
@@ -214,29 +368,21 @@ public class HomeFragment extends Fragment {
         startActivity(intent);
     }
 
-    private void toggleInstantBlock() {
-        boolean nextState = !instantBlockEnabled;
-        firebaseHelper.sendInstantBlock(deviceId, nextState, (ok, msg) -> {
-            if (isAdded()) {
-                Toast.makeText(requireContext(),
-                        ok ? (nextState ? "Device Instant Blocked!" : "Instant Block Lifted") : msg,
-                        Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-
     private void listenToInstantBlock() {
         instantBlockListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 if (!isAdded()) return;
                 instantBlockEnabled = Boolean.TRUE.equals(snapshot.getValue(Boolean.class));
+                isUpdatingUi = true;
+                if (switchInstantBlock != null) switchInstantBlock.setChecked(instantBlockEnabled);
+                isUpdatingUi = false;
                 if (tvInstantBlockStatus != null && cardInstantBlock != null) {
                     if (instantBlockEnabled) {
-                        tvInstantBlockStatus.setText("🔒 INSTANT BLOCK ACTIVE (Tap to Unblock)");
+                        tvInstantBlockStatus.setText("🔒 INSTANT BLOCK ACTIVE (All Apps Frozen)");
                         cardInstantBlock.setCardBackgroundColor(0xFFFEE2E2);
                     } else {
-                        tvInstantBlockStatus.setText("⚡ Instant Block All Apps (Tap to Freeze Phone)");
+                        tvInstantBlockStatus.setText("⚡ Instant Block All Apps (Freeze Phone)");
                         cardInstantBlock.setCardBackgroundColor(0xFFFFFFFF);
                     }
                 }
@@ -250,15 +396,11 @@ public class HomeFragment extends Fragment {
         if (TextUtils.isEmpty(deviceId)) return;
         appApprovalsRef = FirebaseDatabase.getInstance().getReference("requests")
                 .child(deviceId).child("appApprovals");
-
         appApprovalsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 if (!isAdded()) return;
-                String foundKey = "";
-                String foundPkg = "";
-                String foundName = "";
-
+                String foundKey = "", foundPkg = "", foundName = "";
                 for (DataSnapshot c : snapshot.getChildren()) {
                     String status = c.child("status").getValue(String.class);
                     if ("PENDING".equals(status) && c.getKey() != null) {
@@ -268,11 +410,9 @@ public class HomeFragment extends Fragment {
                         break;
                     }
                 }
-
                 pendingAppKey = foundKey;
                 pendingAppPackage = foundPkg != null ? foundPkg : "";
                 pendingAppName = foundName != null ? foundName : pendingAppPackage;
-
                 if (!TextUtils.isEmpty(pendingAppKey)) {
                     cardAppApproval.setVisibility(View.VISIBLE);
                     tvAppApprovalTitle.setText("New App Installed: " + pendingAppName);
@@ -280,7 +420,6 @@ public class HomeFragment extends Fragment {
                     cardAppApproval.setVisibility(View.GONE);
                 }
             }
-
             @Override public void onCancelled(@NonNull DatabaseError error) {}
         };
         appApprovalsRef.addValueEventListener(appApprovalsListener);
@@ -288,30 +427,24 @@ public class HomeFragment extends Fragment {
 
     private void handleAppApproval(boolean allow) {
         if (TextUtils.isEmpty(pendingAppKey)) return;
-
-        final String targetPkg = pendingAppPackage;
-        final String targetName = pendingAppName;
-
+        final String targetPkg = pendingAppPackage, targetName = pendingAppName;
         DatabaseReference blockedRef = FirebaseDatabase.getInstance().getReference("settings")
                 .child(deviceId).child("blockedApps");
-
         if (allow) {
             appApprovalsRef.child(pendingAppKey).child("status").setValue("APPROVED");
             blockedRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                @Override
-                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
                     Set<String> set = FirebaseHelper.parseStringSet(snapshot);
                     set.remove(targetPkg);
                     blockedRef.setValue(new ArrayList<>(set));
                 }
                 @Override public void onCancelled(@NonNull DatabaseError error) {}
             });
-            Toast.makeText(requireContext(), targetName + " allowed!", Toast.LENGTH_SHORT).show();
+            toast(targetName + " allowed!");
         } else {
             appApprovalsRef.child(pendingAppKey).child("status").setValue("REJECTED");
             blockedRef.addListenerForSingleValueEvent(new ValueEventListener() {
-                @Override
-                public void onDataChange(@NonNull DataSnapshot snapshot) {
+                @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
                     Set<String> set = FirebaseHelper.parseStringSet(snapshot);
                     if (!TextUtils.isEmpty(targetPkg)) {
                         set.add(targetPkg);
@@ -320,18 +453,14 @@ public class HomeFragment extends Fragment {
                 }
                 @Override public void onCancelled(@NonNull DatabaseError error) {}
             });
-            Toast.makeText(requireContext(), targetName + " blocked!", Toast.LENGTH_SHORT).show();
+            toast(targetName + " blocked!");
         }
     }
 
     private void handlePendingRequest(boolean approve) {
         if (pendingRequest == null) return;
         firebaseHelper.respondToTimeRequest(deviceId, pendingRequest.getRequestId(), approve, (ok, msg) -> {
-            if (isAdded() && ok) {
-                Toast.makeText(requireContext(),
-                        approve ? R.string.msg_request_approved : R.string.msg_request_rejected,
-                        Toast.LENGTH_SHORT).show();
-            }
+            if (isAdded() && ok) toast(getString(approve ? R.string.msg_request_approved : R.string.msg_request_rejected));
         });
     }
 
@@ -359,85 +488,6 @@ public class HomeFragment extends Fragment {
             @Override public void onCancelled(@NonNull DatabaseError error) {}
         };
         firebaseHelper.listenToTimeRequests(deviceId, requestListener);
-    }
-
-
-    private void setupShieldSwitches(View view) {
-        switchWifiLock = view.findViewById(R.id.switchWifiLock);
-        switchDataLock = view.findViewById(R.id.switchDataLock);
-        switchPowerLock = view.findViewById(R.id.switchPowerLock);
-        switchAntiUninstall = view.findViewById(R.id.switchAntiUninstall);
-        switchQsIconsLock = view.findViewById(R.id.switchQsIconsLock);
-
-        if (switchWifiLock != null) {
-            switchWifiLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingShieldUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockWifiToggle", checked, null);
-                boolean anyNet = checked || (switchDataLock != null && switchDataLock.isChecked());
-                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
-                Toast.makeText(requireContext(), checked ? "Wi-Fi Lock Enabled" : "Wi-Fi Lock Disabled", Toast.LENGTH_SHORT).show();
-            });
-        }
-        if (switchDataLock != null) {
-            switchDataLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingShieldUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockDataToggle", checked, null);
-                boolean anyNet = checked || (switchWifiLock != null && switchWifiLock.isChecked());
-                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
-                Toast.makeText(requireContext(), checked ? "Mobile Data Lock Enabled" : "Mobile Data Lock Disabled", Toast.LENGTH_SHORT).show();
-            });
-        }
-        if (switchPowerLock != null) {
-            switchPowerLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingShieldUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockPowerMenu", checked, null);
-                Toast.makeText(requireContext(), checked ? "Power Button Lock Enabled" : "Power Button Lock Disabled", Toast.LENGTH_SHORT).show();
-            });
-        }
-        if (switchAntiUninstall != null) {
-            switchAntiUninstall.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingShieldUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "preventUninstall", checked, null);
-                firebaseHelper.setShieldFlag(deviceId, "guardSettings", checked, null);
-                Toast.makeText(requireContext(), checked ? "Anti-Delete Lock Enabled" : "Anti-Delete Lock Disabled", Toast.LENGTH_SHORT).show();
-            });
-        }
-        if (switchQsIconsLock != null) {
-            switchQsIconsLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingShieldUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockQuickSettingsIcons", checked, null);
-                Toast.makeText(requireContext(), checked ? "Quick Settings Shield Enabled" : "Quick Settings Shield Disabled", Toast.LENGTH_SHORT).show();
-            });
-        }
-
-        shieldListener = new ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull DataSnapshot s) {
-                if (!isAdded()) return;
-                isUpdatingShieldUi = true;
-                Boolean bn = s.child("blockNetworkToggles").getValue(Boolean.class);
-                Boolean bw = s.child("blockWifiToggle").getValue(Boolean.class);
-                Boolean bd = s.child("blockDataToggle").getValue(Boolean.class);
-                Boolean bp = s.child("blockPowerMenu").getValue(Boolean.class);
-                Boolean pu = s.child("preventUninstall").getValue(Boolean.class);
-                Boolean bq = s.child("blockQuickSettingsIcons").getValue(Boolean.class);
-
-                boolean wifiOn = bw != null ? bw : (bn == null || bn);
-                boolean dataOn = bd != null ? bd : (bn == null || bn);
-                boolean powerOn = bp == null || bp;
-                boolean uninstallOn = pu == null || pu;
-                boolean qsOn = bq == null || bq;
-
-                if (switchWifiLock != null) switchWifiLock.setChecked(wifiOn);
-                if (switchDataLock != null) switchDataLock.setChecked(dataOn);
-                if (switchPowerLock != null) switchPowerLock.setChecked(powerOn);
-                if (switchAntiUninstall != null) switchAntiUninstall.setChecked(uninstallOn);
-                if (switchQsIconsLock != null) switchQsIconsLock.setChecked(qsOn);
-                isUpdatingShieldUi = false;
-            }
-            @Override public void onCancelled(@NonNull DatabaseError error) {}
-        };
-        firebaseHelper.listenToShieldSettings(deviceId, shieldListener);
     }
 
     private void loadSummaryAndStatus() {
@@ -476,29 +526,24 @@ public class HomeFragment extends Fragment {
                                 ? DateUtils.getRelativeTimeSpanString(lastSeen, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
                                 : "Just now";
                         tvTelemetryStatus.setText("🔋 " + bat + "%" + (charging ? "⚡" : "")
-                                + " • " + (net != null ? net : "Online") + " • Sync: " + seenRel);
+                                + " • " + (net != null ? net : "Online") + " • " + seenRel);
                     }
                 }
 
                 String todayKey = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-                DataSnapshot usageSnap = snapshot.child("usage").child(todayKey);
                 long totalMins = 0L;
-                for (DataSnapshot u : usageSnap.getChildren()) {
+                for (DataSnapshot u : snapshot.child("usage").child(todayKey).getChildren()) {
                     Object val = u.getValue();
-                    if (val instanceof Number) {
-                        totalMins += ((Number) val).longValue();
-                    }
+                    if (val instanceof Number) totalMins += ((Number) val).longValue();
                 }
                 tvTodayScreenTime.setText(String.format(Locale.getDefault(), "%dh %02dm", totalMins / 60, totalMins % 60));
 
                 DataSnapshot locSnap = snapshot.child("location");
                 if (locSnap.exists()) {
-                    Object latObj = locSnap.child("lat").getValue();
-                    Object lngObj = locSnap.child("lng").getValue();
+                    Object latObj = locSnap.child("lat").getValue(), lngObj = locSnap.child("lng").getValue();
                     if (latObj instanceof Number && lngObj instanceof Number) {
-                        double lat = ((Number) latObj).doubleValue();
-                        double lng = ((Number) lngObj).doubleValue();
-                        tvLiveLocPreview.setText(String.format(Locale.US, "GPS: %.4f, %.4f • Tap for map", lat, lng));
+                        tvLiveLocPreview.setText(String.format(Locale.US, "GPS: %.4f, %.4f • Tap for map",
+                                ((Number) latObj).doubleValue(), ((Number) lngObj).doubleValue()));
                     }
                 }
             }
@@ -513,11 +558,7 @@ public class HomeFragment extends Fragment {
                 .setMessage(getString(R.string.confirm_lock_msg, deviceName))
                 .setPositiveButton(android.R.string.ok, (d, w) ->
                         firebaseHelper.sendRemoteLock(deviceId, (ok, msg) -> {
-                            if (isAdded()) {
-                                Toast.makeText(requireContext(),
-                                        ok ? getString(R.string.msg_lock_sent) : msg,
-                                        Toast.LENGTH_SHORT).show();
-                            }
+                            if (isAdded()) toast(ok ? getString(R.string.msg_lock_sent) : msg);
                         }))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -525,26 +566,11 @@ public class HomeFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
-        if (deviceListener != null) {
-            firebaseHelper.removeDeviceListener(deviceId, deviceListener);
-            deviceListener = null;
-        }
-        if (requestListener != null) {
-            firebaseHelper.removeTimeRequestsListener(deviceId, requestListener);
-            requestListener = null;
-        }
-        if (instantBlockListener != null) {
-            firebaseHelper.removeInstantBlockListener(deviceId, instantBlockListener);
-            instantBlockListener = null;
-        }
-        if (shieldListener != null) {
-            firebaseHelper.removeShieldSettingsListener(deviceId, shieldListener);
-            shieldListener = null;
-        }
-        if (appApprovalsRef != null && appApprovalsListener != null) {
-            appApprovalsRef.removeEventListener(appApprovalsListener);
-            appApprovalsListener = null;
-        }
+        if (deviceListener != null) { firebaseHelper.removeDeviceListener(deviceId, deviceListener); deviceListener = null; }
+        if (requestListener != null) { firebaseHelper.removeTimeRequestsListener(deviceId, requestListener); requestListener = null; }
+        if (instantBlockListener != null) { firebaseHelper.removeInstantBlockListener(deviceId, instantBlockListener); instantBlockListener = null; }
+        if (allSettingsListener != null) { firebaseHelper.removeAllDeviceSettingsListener(deviceId, allSettingsListener); allSettingsListener = null; }
+        if (appApprovalsRef != null && appApprovalsListener != null) { appApprovalsRef.removeEventListener(appApprovalsListener); appApprovalsListener = null; }
         super.onDestroyView();
     }
 }
