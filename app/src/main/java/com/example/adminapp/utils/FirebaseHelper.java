@@ -102,12 +102,16 @@ public class FirebaseHelper {
         String deviceId = rootRef.child("devices").push().getKey();
         if (deviceId == null) deviceId = "dev_" + code;
         long expiresAt = System.currentTimeMillis() + 120_000L;
+        String parentEmail = auth.getCurrentUser() != null ? auth.getCurrentUser().getEmail() : "";
 
         Map<String, Object> codeData = new HashMap<>();
         codeData.put("deviceId", deviceId);
         codeData.put("expiresAt", expiresAt);
         codeData.put("parentId", uid);
         codeData.put("used", false);
+        if (!TextUtils.isEmpty(parentEmail)) {
+            codeData.put("parentEmail", parentEmail);
+        }
 
         rootRef.child("linkCodes").child(code).setValue(codeData);
         rootRef.child("link_codes").child(code).setValue(codeData);
@@ -115,6 +119,9 @@ public class FirebaseHelper {
         Map<String, Object> initDevice = new HashMap<>();
         initDevice.put("parentId", uid);
         initDevice.put("linked", false);
+        if (!TextUtils.isEmpty(parentEmail)) {
+            initDevice.put("parentEmail", parentEmail);
+        }
 
         final String finalDeviceId = deviceId;
         rootRef.child("devices").child(deviceId).updateChildren(initDevice)
