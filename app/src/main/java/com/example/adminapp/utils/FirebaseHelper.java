@@ -40,11 +40,10 @@ public class FirebaseHelper {
     public interface AppsCallback { void onLoaded(List<AppInfo> apps); void onError(String message); }
     public interface SettingsCallback { void onLoaded(int dailyLimitMin, String sleepStart, String sleepEnd, String pin); }
     public interface ProSettingsCallback {
-        void onLoaded(List<ScheduleRule> schedules, boolean guardSettings, boolean guardPlayStore, boolean autoLockNew);
+        void onLoaded(List<ScheduleRule> schedules, boolean guardSettings, boolean guardPlayStore,
+                      boolean autoLockNew, boolean blockNetworkToggles, boolean blockPowerMenu);
     }
-    public interface MonitorPrefsCallback {
-        void onLoaded(boolean monitorAllNotifs, List<String> alertKeywords);
-    }
+    public interface MonitorPrefsCallback { void onLoaded(boolean monitorAllNotifs, List<String> alertKeywords); }
     public interface UsageCallback { void onLoaded(List<UsageReport> reports); }
     public interface WeeklyUsageCallback { void onLoaded(Map<String, Long> dateTotals); }
     public interface LocationHistoryCallback { void onLoaded(List<LocationPoint> points); }
@@ -196,15 +195,12 @@ public class FirebaseHelper {
                                     @Override public void onDataChange(@NonNull DataSnapshot settingsSnap) {
                                         Set<String> blockedSet = parseStringSet(settingsSnap.child("blockedApps"));
                                         Set<String> studySet = parseStringSet(settingsSnap.child("studyApps"));
-
                                         Map<String, Integer> limitMap = new HashMap<>();
                                         for (DataSnapshot l : settingsSnap.child("perAppLimits").getChildren()) {
                                             if (l.getKey() != null && l.getValue() instanceof Number) {
-                                                limitMap.put(unsanitizePackageKey(l.getKey()),
-                                                        ((Number) l.getValue()).intValue());
+                                                limitMap.put(unsanitizePackageKey(l.getKey()), ((Number) l.getValue()).intValue());
                                             }
                                         }
-
                                         List<AppInfo> list = new ArrayList<>();
                                         for (DataSnapshot appChild : appsSnap.getChildren()) {
                                             if (appChild.getKey() == null) continue;
@@ -246,15 +242,12 @@ public class FirebaseHelper {
     }
 
     public void saveAppControlSettings(String deviceId, List<AppInfo> allApps, SimpleCallback callback) {
-        List<String> blocked = new ArrayList<>();
-        List<String> studyApps = new ArrayList<>();
+        List<String> blocked = new ArrayList<>(), studyApps = new ArrayList<>();
         Map<String, Object> perAppLimits = new HashMap<>();
         for (AppInfo app : allApps) {
             if (app.isBlocked()) blocked.add(app.getPackageName());
             if (app.isStudyApp()) studyApps.add(app.getPackageName());
-            if (app.getDailyLimitMin() > 0) {
-                perAppLimits.put(sanitizePackageKey(app.getPackageName()), app.getDailyLimitMin());
-            }
+            if (app.getDailyLimitMin() > 0) perAppLimits.put(sanitizePackageKey(app.getPackageName()), app.getDailyLimitMin());
         }
         Map<String, Object> updates = new HashMap<>();
         updates.put("blockedApps", blocked);
@@ -275,9 +268,7 @@ public class FirebaseHelper {
                 callback.onLoaded(limit != null ? limit : 120, start != null ? start : "22:00",
                         end != null ? end : "07:00", pin != null ? pin : "1234");
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) {
-                callback.onLoaded(120, "22:00", "07:00", "1234");
-            }
+            @Override public void onCancelled(@NonNull DatabaseError error) { callback.onLoaded(120, "22:00", "07:00", "1234"); }
         });
     }
 
@@ -293,10 +284,12 @@ public class FirebaseHelper {
                 boolean gs = Boolean.TRUE.equals(t.child("guardSettings").getValue(Boolean.class));
                 boolean gp = Boolean.TRUE.equals(t.child("guardPlayStore").getValue(Boolean.class));
                 boolean al = Boolean.TRUE.equals(t.child("autoLockNewApps").getValue(Boolean.class));
-                callback.onLoaded(schedules, gs, gp, al);
+                Boolean bnObj = t.child("blockNetworkToggles").getValue(Boolean.class);
+                Boolean bpObj = t.child("blockPowerMenu").getValue(Boolean.class);
+                callback.onLoaded(schedules, gs, gp, al, bnObj == null || bnObj, bpObj == null || bpObj);
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {
-                callback.onLoaded(new ArrayList<>(), false, false, false);
+                callback.onLoaded(new ArrayList<>(), false, false, false, true, true);
             }
         });
     }
@@ -312,14 +305,11 @@ public class FirebaseHelper {
                 }
                 callback.onLoaded(monAll == null || monAll, kws);
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) {
-                callback.onLoaded(true, new ArrayList<>());
-            }
+            @Override public void onCancelled(@NonNull DatabaseError error) { callback.onLoaded(true, new ArrayList<>()); }
         });
     }
 
-    public void saveMonitorPrefs(String deviceId, boolean monitorAllNotifs,
-                                 List<String> alertKeywords, SimpleCallback callback) {
+    public void saveMonitorPrefs(String deviceId, boolean monitorAllNotifs, List<String> alertKeywords, SimpleCallback callback) {
         Map<String, Object> updates = new HashMap<>();
         updates.put("monitorAllNotifications", monitorAllNotifs);
         updates.put("alertKeywords", alertKeywords);
@@ -328,8 +318,7 @@ public class FirebaseHelper {
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
 
-    public void saveTimeLimitAndSchedule(String deviceId, int dailyLimitMin,
-                                         String sleepStart, String sleepEnd, SimpleCallback callback) {
+    public void saveTimeLimitAndSchedule(String deviceId, int dailyLimitMin, String sleepStart, String sleepEnd, SimpleCallback callback) {
         Map<String, Object> updates = new HashMap<>();
         updates.put("dailyLimitMin", dailyLimitMin);
         updates.put("sleepStart", sleepStart);
@@ -339,17 +328,91 @@ public class FirebaseHelper {
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
 
-    public void saveSchedulesAndTamper(String deviceId, List<ScheduleRule> schedules,
-                                       boolean guardSettings, boolean guardPlayStore,
-                                       boolean autoLockNew, SimpleCallback callback) {
-        Map<String, Object> tamper = new HashMap<>();
-        tamper.put("guardSettings", guardSettings);
-        tamper.put("guardPlayStore", guardPlayStore);
-        tamper.put("autoLockNewApps", autoLockNew);
+    public void saveSchedulesAndTamper(String deviceId, List<ScheduleRule> schedules, boolean guardSettings,
+                                       boolean guardPlayStore, boolean autoLockNew, boolean blockNetworkToggles,
+                                       boolean blockPowerMenu, SimpleCallback callback) {
         Map<String, Object> updates = new HashMap<>();
-        updates.put("schedules", schedules);
-        updates.put("antiTamper", tamper);
-        rootRef.child("settings").child(deviceId).updateChildren(updates)
+        updates.put("settings/" + deviceId + "/schedules", schedules);
+        updates.put("settings/" + deviceId + "/antiTamper/guardSettings", guardSettings);
+        updates.put("settings/" + deviceId + "/antiTamper/guardPlayStore", guardPlayStore);
+        updates.put("settings/" + deviceId + "/antiTamper/autoLockNewApps", autoLockNew);
+        updates.put("settings/" + deviceId + "/antiTamper/blockNetworkToggles", blockNetworkToggles);
+        updates.put("settings/" + deviceId + "/antiTamper/blockPowerMenu", blockPowerMenu);
+        updates.put("commands/" + deviceId + "/blockNetworkToggles", blockNetworkToggles);
+        updates.put("commands/" + deviceId + "/blockPowerMenu", blockPowerMenu);
+        rootRef.updateChildren(updates)
+                .addOnSuccessListener(u -> callback.onComplete(true, null))
+                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
+    }
+
+    public void listenToAllDeviceSettings(String deviceId, ValueEventListener listener) {
+        rootRef.child("settings").child(deviceId).addValueEventListener(listener);
+    }
+
+    public void removeAllDeviceSettingsListener(String deviceId, ValueEventListener listener) {
+        rootRef.child("settings").child(deviceId).removeEventListener(listener);
+    }
+
+    public void listenToShieldSettings(String deviceId, ValueEventListener listener) {
+        rootRef.child("settings").child(deviceId).child("antiTamper").addValueEventListener(listener);
+    }
+
+    public void removeShieldSettingsListener(String deviceId, ValueEventListener listener) {
+        rootRef.child("settings").child(deviceId).child("antiTamper").removeEventListener(listener);
+    }
+
+    public void setShieldFlag(String deviceId, String key, boolean value, @Nullable SimpleCallback callback) {
+        if (TextUtils.isEmpty(deviceId) || TextUtils.isEmpty(key)) {
+            if (callback != null) callback.onComplete(false, "Invalid device");
+            return;
+        }
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("settings/" + deviceId + "/antiTamper/" + key, value);
+        updates.put("commands/" + deviceId + "/" + key, value);
+        rootRef.updateChildren(updates)
+                .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
+    }
+
+    public void setSettingPathBoolean(String deviceId, String relativePath, boolean value, @Nullable SimpleCallback callback) {
+        if (TextUtils.isEmpty(deviceId) || TextUtils.isEmpty(relativePath)) return;
+        rootRef.child("settings").child(deviceId).child(relativePath).setValue(value)
+                .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
+    }
+
+    public void sendNetworkToggleBlock(String deviceId, boolean block, SimpleCallback callback) {
+        setShieldFlag(deviceId, "blockNetworkToggles", block, callback);
+    }
+
+    public void sendPowerMenuBlock(String deviceId, boolean block, SimpleCallback callback) {
+        setShieldFlag(deviceId, "blockPowerMenu", block, callback);
+    }
+
+    public void sendGoogleSearchBlock(String deviceId, boolean block, @Nullable SimpleCallback callback) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("settings/" + deviceId + "/blockGoogleSearch", block);
+        updates.put("commands/" + deviceId + "/blockGoogleSearch", block);
+        rootRef.updateChildren(updates)
+                .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
+    }
+
+    public void sendRemoteWifiToggle(String deviceId, boolean enable, @Nullable SimpleCallback callback) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("settings/" + deviceId + "/remoteWifiEnabled", enable);
+        updates.put("commands/" + deviceId + "/wifiState", enable);
+        rootRef.updateChildren(updates)
+                .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
+    }
+
+    public void publishChildAppUpdate(int versionCode, String apkUrl, SimpleCallback callback) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("versionCode", versionCode);
+        map.put("apkUrl", apkUrl);
+        map.put("updatedAt", ServerValue.TIMESTAMP);
+        rootRef.child("updates").child("childApp").setValue(map)
                 .addOnSuccessListener(u -> callback.onComplete(true, null))
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
@@ -377,9 +440,7 @@ public class FirebaseHelper {
         } else {
             loadMyChildren(new ChildrenCallback() {
                 @Override public void onLoaded(List<ChildDevice> devices) {
-                    for (ChildDevice d : devices) {
-                        rootRef.child("settings").child(d.getDeviceId()).child("pin").setValue(pin);
-                    }
+                    for (ChildDevice d : devices) rootRef.child("settings").child(d.getDeviceId()).child("pin").setValue(pin);
                     callback.onComplete(true, null);
                 }
                 @Override public void onError(String message) { callback.onComplete(false, message); }
@@ -430,8 +491,6 @@ public class FirebaseHelper {
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
 
-    // ==================== LIVE STREAM COMMANDS & LISTENERS ====================
-
     public void sendCameraCommand(String deviceId, boolean active, String facing, @Nullable SimpleCallback cb) {
         Map<String, Object> map = new HashMap<>();
         map.put("active", active);
@@ -473,8 +532,6 @@ public class FirebaseHelper {
     public void removeLiveStatusListener(String deviceId, String channel, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("liveStream").child(channel + "_status").removeEventListener(listener);
     }
-
-    // ==================== LOCATION & GEOFENCE ====================
 
     public void listenToLocation(String deviceId, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("location").addValueEventListener(listener);
@@ -519,8 +576,6 @@ public class FirebaseHelper {
     public void removeSafeZoneListener(String deviceId, ValueEventListener listener) {
         rootRef.child("settings").child(deviceId).child("safeZone").removeEventListener(listener);
     }
-
-    // ==================== USAGE & MONITORING ====================
 
     public void fetchUsageForDate(String deviceId, String date, UsageCallback callback) {
         rootRef.child("devices").child(deviceId).child("apps")
@@ -622,10 +677,7 @@ public class FirebaseHelper {
 
     public static String sanitizePackageKey(String packageName) {
         return packageName.replace(".", "_dot_")
-                .replace("#", "_")
-                .replace("$", "_")
-                .replace("[", "_")
-                .replace("]", "_");
+                .replace("#", "_").replace("$", "_").replace("[", "_").replace("]", "_");
     }
 
     public static String unsanitizePackageKey(String key) {
@@ -635,26 +687,4 @@ public class FirebaseHelper {
         if (!key.contains(".")) return key.replace("_", ".");
         return key;
     }
-
-    public void listenToShieldSettings(String deviceId, ValueEventListener listener) {
-        rootRef.child("settings").child(deviceId).child("antiTamper").addValueEventListener(listener);
-    }
-
-    public void removeShieldSettingsListener(String deviceId, ValueEventListener listener) {
-        rootRef.child("settings").child(deviceId).child("antiTamper").removeEventListener(listener);
-    }
-
-    public void setShieldFlag(String deviceId, String key, boolean value, @Nullable SimpleCallback callback) {
-        if (TextUtils.isEmpty(deviceId) || TextUtils.isEmpty(key)) {
-            if (callback != null) callback.onComplete(false, "Invalid device");
-            return;
-        }
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("settings/" + deviceId + "/antiTamper/" + key, value);
-        updates.put("commands/" + deviceId + "/" + key, value);
-        rootRef.updateChildren(updates)
-                .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
-                .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
-    }
-
 }
