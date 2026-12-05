@@ -39,6 +39,9 @@ public class FirebaseHelper {
     public interface ChildrenCallback { void onLoaded(List<ChildDevice> devices); void onError(String message); }
     public interface AppsCallback { void onLoaded(List<AppInfo> apps); void onError(String message); }
     public interface SettingsCallback { void onLoaded(int dailyLimitMin, String sleepStart, String sleepEnd, String pin); }
+    public interface LegacyProSettingsCallback {
+        void onLoaded(List<ScheduleRule> schedules, boolean guardSettings, boolean guardPlayStore, boolean autoLockNew);
+    }
     public interface ProSettingsCallback {
         void onLoaded(List<ScheduleRule> schedules, boolean guardSettings, boolean guardPlayStore,
                       boolean autoLockNew, boolean blockNetworkToggles, boolean blockPowerMenu);
@@ -272,6 +275,11 @@ public class FirebaseHelper {
         });
     }
 
+    public void fetchProScheduleAndTamper(String deviceId, LegacyProSettingsCallback callback) {
+        fetchProScheduleAndTamper(deviceId, (schedules, gs, gp, al, bn, bp) ->
+                callback.onLoaded(schedules, gs, gp, al));
+    }
+
     public void fetchProScheduleAndTamper(String deviceId, ProSettingsCallback callback) {
         rootRef.child("settings").child(deviceId).addListenerForSingleValueEvent(new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot s) {
@@ -324,6 +332,18 @@ public class FirebaseHelper {
         updates.put("sleepStart", sleepStart);
         updates.put("sleepEnd", sleepEnd);
         rootRef.child("settings").child(deviceId).updateChildren(updates)
+                .addOnSuccessListener(u -> callback.onComplete(true, null))
+                .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
+    }
+
+    public void saveSchedulesAndTamper(String deviceId, List<ScheduleRule> schedules, boolean guardSettings,
+                                       boolean guardPlayStore, boolean autoLockNew, SimpleCallback callback) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("settings/" + deviceId + "/schedules", schedules);
+        updates.put("settings/" + deviceId + "/antiTamper/guardSettings", guardSettings);
+        updates.put("settings/" + deviceId + "/antiTamper/guardPlayStore", guardPlayStore);
+        updates.put("settings/" + deviceId + "/antiTamper/autoLockNewApps", autoLockNew);
+        rootRef.updateChildren(updates)
                 .addOnSuccessListener(u -> callback.onComplete(true, null))
                 .addOnFailureListener(e -> callback.onComplete(false, e.getMessage()));
     }
