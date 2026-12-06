@@ -44,7 +44,6 @@ import com.google.firebase.database.ValueEventListener;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -274,6 +273,17 @@ public class HomeFragment extends Fragment {
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 if (!isAdded()) return;
                 isUpdatingUi = true;
+
+                // Live honest daily limit & bedtime summary
+                Object limObj = snapshot.child("dailyLimitMin").getValue();
+                int limitMin = limObj instanceof Number ? ((Number) limObj).intValue() : 0;
+                String sleepStart = snapshot.child("sleepStart").getValue(String.class);
+                String sleepEnd = snapshot.child("sleepEnd").getValue(String.class);
+                String limitPart = limitMin > 0 ? (limitMin + "m") : "Unlimited";
+                String sleepPart = (!TextUtils.isEmpty(sleepStart) && !TextUtils.isEmpty(sleepEnd))
+                        ? (sleepStart + "-" + sleepEnd) : "No Bedtime";
+                tvCurrentLimitSummary.setText("Limit: " + limitPart + " • " + sleepPart);
+
                 DataSnapshot t = snapshot.child("antiTamper");
                 Boolean pu = t.child("preventUninstall").getValue(Boolean.class);
                 Boolean gs = t.child("guardSettings").getValue(Boolean.class);
@@ -370,11 +380,12 @@ public class HomeFragment extends Fragment {
 
     private void handleAppApproval(boolean allow) {
         if (TextUtils.isEmpty(pendingAppKey)) return;
+        final String key = pendingAppKey;
         final String targetPkg = pendingAppPackage, targetName = pendingAppName;
         DatabaseReference blockedRef = FirebaseDatabase.getInstance().getReference("settings")
                 .child(deviceId).child("blockedApps");
         if (allow) {
-            appApprovalsRef.child(pendingAppKey).child("status").setValue("APPROVED");
+            appApprovalsRef.child(key).child("status").setValue("APPROVED");
             blockedRef.addListenerForSingleValueEvent(new ValueEventListener() {
                 @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
                     Set<String> set = FirebaseHelper.parseStringSet(snapshot);
@@ -385,7 +396,7 @@ public class HomeFragment extends Fragment {
             });
             toast(targetName + " allowed!");
         } else {
-            appApprovalsRef.child(pendingAppKey).child("status").setValue("REJECTED");
+            appApprovalsRef.child(key).child("status").setValue("REJECTED");
             blockedRef.addListenerForSingleValueEvent(new ValueEventListener() {
                 @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
                     Set<String> set = FirebaseHelper.parseStringSet(snapshot);
@@ -434,11 +445,6 @@ public class HomeFragment extends Fragment {
     }
 
     private void loadSummaryAndStatus() {
-        firebaseHelper.fetchSettings(deviceId, (limitMin, start, end, pin) -> {
-            if (!isAdded()) return;
-            tvCurrentLimitSummary.setText("Limit: " + limitMin + "m • " + start + "-" + end);
-        });
-
         deviceListener = new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
                 if (!isAdded()) return;
