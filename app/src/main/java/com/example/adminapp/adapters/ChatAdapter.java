@@ -40,14 +40,20 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private static final int VIEW_TYPE_INCOMING = 1;
     private static final int VIEW_TYPE_OUTGOING = 2;
 
+    private static final ExecutorService SHARED_DECODE_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "ChatDecodeThread");
+        t.setDaemon(true);
+        return t;
+    });
+
     private final List<ChatMessage> chatList = new ArrayList<>();
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("hh:mm a", Locale.getDefault());
-    private final ExecutorService decodeExecutor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final LruCache<String, Bitmap> bitmapCache = new LruCache<>(30);
 
     private MediaPlayer activePlayer;
     private MaterialButton activeVoiceBtn;
+    private String activeVoiceKey = "";
 
     public void setMessages(List<ChatMessage> list) {
         chatList.clear();
@@ -67,6 +73,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             activeVoiceBtn.setText("▶ Play Voice Note");
             activeVoiceBtn = null;
         }
+        activeVoiceKey = "";
     }
 
     @Override
@@ -107,13 +114,13 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private void bindMediaAndText(Context ctx, ChatMessage msg, TextView tvMsg, TextView tvDeleted,
                                   ImageView ivPhoto, LinearLayout layoutVoice, MaterialButton btnPlayVoice) {
         tvDeleted.setVisibility(msg.isWasDeleted() ? View.VISIBLE : View.GONE);
+        String cacheKey = msg.getId() != null ? msg.getId() : String.valueOf(msg.getTimestamp());
 
         if (msg.isImage()) {
             ivPhoto.setVisibility(View.VISIBLE);
             tvMsg.setVisibility(View.GONE);
             layoutVoice.setVisibility(View.GONE);
 
-            String cacheKey = msg.getId() != null ? msg.getId() : String.valueOf(msg.getTimestamp());
             ivPhoto.setTag(cacheKey);
             Bitmap cached = bitmapCache.get(cacheKey);
             if (cached != null && !cached.isRecycled()) {
@@ -121,7 +128,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 ivPhoto.setOnClickListener(v -> showFullImageDialog(ctx, cached));
             } else {
                 ivPhoto.setImageBitmap(null);
-                decodeExecutor.execute(() -> {
+                SHARED_DECODE_EXECUTOR.execute(() -> {
                     try {
                         byte[] decoded = Base64.decode(msg.getMediaData(), Base64.DEFAULT);
                         final Bitmap bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.length);
@@ -152,8 +159,14 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             layoutVoice.setVisibility(View.VISIBLE);
             ivPhoto.setVisibility(View.GONE);
             tvMsg.setVisibility(View.GONE);
-            btnPlayVoice.setText("▶ Play Voice Note");
-            btnPlayVoice.setOnClickListener(v -> playVoiceNote(ctx, msg, btnPlayVoice));
+            boolean isPlayingThis = cacheKey.equals(activeVoiceKey) && activePlayer != null;
+            if (isPlayingThis) {
+                activeVoiceBtn = btnPlayVoice;
+                btnPlayVoice.setText("⏹ Stop Voice");
+            } else {
+                btnPlayVoice.setText("▶ Play Voice Note");
+            }
+            btnPlayVoice.setOnClickListener(v -> playVoiceNote(ctx, msg, cacheKey, btnPlayVoice));
             return;
         }
 
@@ -168,6 +181,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         Dialog dialog = new Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         ImageView fullView = new ImageView(ctx);
+        fullView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         fullView.setImageBitmap(bmp);
         fullView.setBackgroundColor(0xFF000000);
         fullView.setOnClickListener(v -> dialog.dismiss());
@@ -175,32 +189,54 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         dialog.show();
     }
 
-    private void playVoiceNote(Context ctx, ChatMessage msg, MaterialButton btn) {
-        if (activeVoiceBtn == btn && activePlayer != null && activePlayer.isPlaying()) {
+    private void playVoiceNote(Context ctx, ChatMessage msg, String voiceKey, MaterialButton btn) {
+        if (voiceKey.equals(activeVoiceKey) && activePlayer != null) {
             releasePlayer();
             return;
         }
         releasePlayer();
 
-        try {
-            byte[] audioBytes = Base64.decode(msg.getMediaData(), Base64.DEFAULT);
-            File tempFile = new File(ctx.getCacheDir(), "voice_" + msg.getTimestamp() + ".ogg");
-            try (FileOutputStream fos = new FileOutputStream(tempFile)) {
-                fos.write(audioBytes);
+        activeVoiceKey = voiceKey;
+        activeVoiceBtn = btn;
+        btn.setText("⏳ Loading...");
+
+        SHARED_DECODE_EXECUTOR.execute(() -> {
+            try {
+                byte[] audioBytes = Base64.decode(msg.getMediaData(), Base64.DEFAULT);
+                File tempFile = new File(ctx.getCacheDir(), "voice_" + msg.getTimestamp() + ".ogg");
+                try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                    fos.write(audioBytes);
+                }
+
+                mainHandler.post(() -> {
+                    if (!voiceKey.equals(activeVoiceKey)) return;
+                    try {
+                        activePlayer = new MediaPlayer();
+                        activePlayer.setDataSource(tempFile.getAbsolutePath());
+                        activePlayer.setOnPreparedListener(mp -> {
+                            if (voiceKey.equals(activeVoiceKey)) {
+                                mp.start();
+                                if (activeVoiceBtn != null) activeVoiceBtn.setText("⏹ Stop Voice");
+                            }
+                        });
+                        activePlayer.setOnCompletionListener(mp -> releasePlayer());
+                        activePlayer.setOnErrorListener((mp, what, extra) -> {
+                            releasePlayer();
+                            return true;
+                        });
+                        activePlayer.prepareAsync();
+                    } catch (Exception e) {
+                        Toast.makeText(ctx, "Unable to play voice format on this device", Toast.LENGTH_SHORT).show();
+                        releasePlayer();
+                    }
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    Toast.makeText(ctx, "Unable to decode voice note", Toast.LENGTH_SHORT).show();
+                    releasePlayer();
+                });
             }
-
-            activePlayer = new MediaPlayer();
-            activePlayer.setDataSource(tempFile.getAbsolutePath());
-            activePlayer.prepare();
-            activePlayer.start();
-
-            activeVoiceBtn = btn;
-            btn.setText("⏹ Stop Voice");
-            activePlayer.setOnCompletionListener(mp -> releasePlayer());
-        } catch (Exception e) {
-            Toast.makeText(ctx, "Unable to play voice format on this device", Toast.LENGTH_SHORT).show();
-            releasePlayer();
-        }
+        });
     }
 
     @Override
