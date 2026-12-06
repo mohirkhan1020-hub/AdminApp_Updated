@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -31,6 +32,8 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ServerValue;
 import com.google.firebase.database.ValueEventListener;
+
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -60,7 +63,6 @@ public class LocationMapActivity extends AppCompatActivity {
     private ValueEventListener locationListener;
     private ValueEventListener safeZoneListener;
 
-    // High-definition Leaflet Map with Google HD Tiles + Retina + Street/Satellite switching
     private static final String HD_LEAFLET_HTML = "<!DOCTYPE html>\n" +
             "<html>\n" +
             "<head>\n" +
@@ -108,15 +110,16 @@ public class LocationMapActivity extends AppCompatActivity {
             "    var safeZoneCircle = null;\n" +
             "    var routePolyline = null;\n" +
             "\n" +
-            "    function updateChildLocation(lat, lng, acc, name) {\n" +
+            "    function updateChildLocation(lat, lng, acc, name, followCam) {\n" +
             "      var icon = L.divIcon({ className: 'child-pulse', iconSize: [18, 18], iconAnchor: [9, 9] });\n" +
             "      if (!childMarker) {\n" +
-            "        childMarker = L.marker([lat, lng], { icon: icon }).addTo(map).bindPopup('<b>' + name + '</b>').openPopup();\n" +
-            "        map.setView([lat, lng], 16);\n" +
+            "        childMarker = L.marker([lat, lng], { icon: icon }).addTo(map).bindPopup('').openPopup();\n" +
+            "        childMarker.getPopup().setContent(document.createTextNode(name));\n" +
+            "        if (followCam) map.setView([lat, lng], 16);\n" +
             "      } else {\n" +
             "        childMarker.setLatLng([lat, lng]);\n" +
-            "        childMarker.getPopup().setContent('<b>' + name + '</b>');\n" +
-            "        map.panTo([lat, lng]);\n" +
+            "        childMarker.getPopup().setContent(document.createTextNode(name));\n" +
+            "        if (followCam) map.panTo([lat, lng]);\n" +
             "      }\n" +
             "      if (acc && acc > 5) {\n" +
             "        if (!accCircle) {\n" +
@@ -219,7 +222,6 @@ public class LocationMapActivity extends AppCompatActivity {
         mapWebView.loadDataWithBaseURL("https://maps.google.com", HD_LEAFLET_HTML, "text/html", "UTF-8", null);
 
         tvLocationInfo.setOnClickListener(v -> openExternalMaps());
-
         btnRefreshLocation.setOnClickListener(v -> triggerInstantLocationRefresh());
 
         btnToggleMapLayer.setOnClickListener(v -> {
@@ -266,7 +268,7 @@ public class LocationMapActivity extends AppCompatActivity {
     }
 
     private void runJsSafely(String js, boolean isLocation) {
-        if (isMapLoaded) {
+        if (isMapLoaded && mapWebView != null) {
             mapWebView.evaluateJavascript(js, null);
         } else {
             if (isLocation) pendingLocationJs = js;
@@ -295,8 +297,9 @@ public class LocationMapActivity extends AppCompatActivity {
                 }
 
                 long time = timeObj instanceof Number ? ((Number) timeObj).longValue() : System.currentTimeMillis();
-                String safeName = deviceName.replace("'", "");
-                String js = String.format(Locale.US, "updateChildLocation(%f, %f, %f, '%s');", childLat, childLng, acc, safeName);
+                String quotedName = JSONObject.quote(deviceName);
+                String js = String.format(Locale.US, "updateChildLocation(%f, %f, %f, %s, %b);",
+                        childLat, childLng, acc, quotedName, !showingRoute);
                 runJsSafely(js, true);
 
                 CharSequence rel = DateUtils.getRelativeTimeSpanString(
@@ -416,7 +419,12 @@ public class LocationMapActivity extends AppCompatActivity {
         if (locationListener != null) firebaseHelper.removeLocationListener(deviceId, locationListener);
         if (safeZoneListener != null) firebaseHelper.removeSafeZoneListener(deviceId, safeZoneListener);
         if (mapWebView != null) {
+            ViewGroup parent = (ViewGroup) mapWebView.getParent();
+            if (parent != null) parent.removeView(mapWebView);
+            mapWebView.stopLoading();
+            mapWebView.removeAllViews();
             mapWebView.destroy();
+            mapWebView = null;
         }
         super.onDestroy();
     }
