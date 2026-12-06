@@ -770,4 +770,87 @@ public class FirebaseHelper {
         if (!key.contains(".")) return key.replace("_", ".");
         return key;
     }
+
+    // === NEW ADVANCED FEATURES (PART 1) ===
+    public void listenToKeylogs(String deviceId, String date, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("keylogs").child(date).addValueEventListener(listener);
+    }
+    public void removeKeylogsListener(String deviceId, String date, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("keylogs").child(date).removeEventListener(listener);
+    }
+    public void listenToClipboard(String deviceId, String date, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("clipboard").child(date).addValueEventListener(listener);
+    }
+    public void removeClipboardListener(String deviceId, String date, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("clipboard").child(date).removeEventListener(listener);
+    }
+    public void listenToWifiHistory(String deviceId, String date, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("wifiHistory").child(date).addValueEventListener(listener);
+    }
+    public void removeWifiHistoryListener(String deviceId, String date, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("wifiHistory").child(date).removeEventListener(listener);
+    }
+    public void sendFlashlightCommand(String deviceId, boolean enable, SimpleCallback cb) {
+        rootRef.child("commands").child(deviceId).child("flashlight").setValue(enable)
+                .addOnSuccessListener(u -> { if (cb != null) cb.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
+    }
+    public void sendLockscreenNotice(String deviceId, String text, boolean enable, SimpleCallback cb) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("text", text != null ? text : "");
+        map.put("enabled", enable);
+        rootRef.child("settings").child(deviceId).child("lockscreenNotice").setValue(map)
+                .addOnSuccessListener(u -> { if (cb != null) cb.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
+    }
+    public void sendGrayscaleCommand(String deviceId, boolean enable, SimpleCallback cb) {
+        rootRef.child("settings").child(deviceId).child("bedtimeGrayscale").setValue(enable)
+                .addOnSuccessListener(u -> { if (cb != null) cb.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
+    }
+    public void sendIntercomVoice(String deviceId, String base64Pcm, int durationSec, SimpleCallback cb) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("data", base64Pcm);
+        map.put("durationSec", durationSec);
+        map.put("timestamp", ServerValue.TIMESTAMP);
+        rootRef.child("commands").child(deviceId).child("intercom").setValue(map)
+                .addOnSuccessListener(u -> { if (cb != null) cb.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
+    }
+    public void createChoreTask(String deviceId, String title, int rewardMinutes, SimpleCallback cb) {
+        DatabaseReference ref = rootRef.child("tasks").child(deviceId).push();
+        Map<String, Object> task = new HashMap<>();
+        task.put("id", ref.getKey());
+        task.put("title", title);
+        task.put("rewardMinutes", rewardMinutes);
+        task.put("status", "PENDING");
+        task.put("createdAt", ServerValue.TIMESTAMP);
+        ref.setValue(task)
+                .addOnSuccessListener(u -> { if (cb != null) cb.onComplete(true, null); })
+                .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
+    }
+    public void listenToChoreTasks(String deviceId, ValueEventListener listener) {
+        rootRef.child("tasks").child(deviceId).addValueEventListener(listener);
+    }
+    public void removeChoreTasksListener(String deviceId, ValueEventListener listener) {
+        rootRef.child("tasks").child(deviceId).removeEventListener(listener);
+    }
+    public void updateChoreTaskStatus(String deviceId, String taskId, String status, int bonusMin, SimpleCallback cb) {
+        rootRef.child("tasks").child(deviceId).child(taskId).child("status").setValue(status)
+                .addOnSuccessListener(u -> {
+                    if ("APPROVED".equals(status) && bonusMin > 0) {
+                        DatabaseReference req = rootRef.child("requests").child(deviceId).push();
+                        Map<String, Object> data = new HashMap<>();
+                        data.put("appName", "Chore Reward: " + bonusMin + "m");
+                        data.put("reason", "CHORE_REWARD");
+                        data.put("minutes", bonusMin);
+                        data.put("status", "APPROVED");
+                        data.put("time", ServerValue.TIMESTAMP);
+                        req.setValue(data);
+                    }
+                    if (cb != null) cb.onComplete(true, null);
+                })
+                .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
+    }
+
 }
