@@ -28,15 +28,22 @@
         ".write": "auth != null",
         "chats": {
           "$date": {
-            ".indexOn": ["sender", "timestamp"]
+            ".indexOn": [
+              "sender",
+              "timestamp"
+            ]
           }
         },
         "alerts": {
-          ".indexOn": ["time"]
+          ".indexOn": [
+            "time"
+          ]
         },
         "events": {
           "$date": {
-            ".indexOn": ["timestamp"]
+            ".indexOn": [
+              "timestamp"
+            ]
           }
         }
       }
@@ -60,6 +67,12 @@
       }
     },
     "liveStream": {
+      "$deviceId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "tasks": {
       "$deviceId": {
         ".read": "auth != null",
         ".write": "auth != null"
