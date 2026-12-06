@@ -114,11 +114,11 @@ public class LocationMapActivity extends AppCompatActivity {
             "      var icon = L.divIcon({ className: 'child-pulse', iconSize: [18, 18], iconAnchor: [9, 9] });\n" +
             "      if (!childMarker) {\n" +
             "        childMarker = L.marker([lat, lng], { icon: icon }).addTo(map).bindPopup('').openPopup();\n" +
-            "        childMarker.getPopup().setContent(document.createTextNode(name));\n" +
+            "        (function(){var b=document.createElement('b');b.textContent=name;childMarker.getPopup().setContent(b);})();\n" +
             "        if (followCam) map.setView([lat, lng], 16);\n" +
             "      } else {\n" +
             "        childMarker.setLatLng([lat, lng]);\n" +
-            "        childMarker.getPopup().setContent(document.createTextNode(name));\n" +
+            "        (function(){var b=document.createElement('b');b.textContent=name;childMarker.getPopup().setContent(b);})();\n" +
             "        if (followCam) map.panTo([lat, lng]);\n" +
             "      }\n" +
             "      if (acc && acc > 5) {\n" +
