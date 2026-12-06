@@ -115,7 +115,7 @@ public class RemoteCameraActivity extends AppCompatActivity {
         frameListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (!snapshot.exists() || isFinishing() || isDestroyed()) return;
+                if (!snapshot.exists() || !isStreaming || isFinishing() || isDestroyed()) return;
                 String b64 = snapshot.child("data").getValue(String.class);
                 Long seqObj = snapshot.child("seq").getValue(Long.class);
                 long seq = seqObj != null ? seqObj : 0L;
@@ -139,7 +139,7 @@ public class RemoteCameraActivity extends AppCompatActivity {
         statusListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (!snapshot.exists() || isFinishing() || isDestroyed()) return;
+                if (!snapshot.exists() || !isStreaming || isFinishing() || isDestroyed()) return;
                 String status = snapshot.child("status").getValue(String.class);
                 String info = snapshot.child("info").getValue(String.class);
                 if (!TextUtils.isEmpty(status)) {
