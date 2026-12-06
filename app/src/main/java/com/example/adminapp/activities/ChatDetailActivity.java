@@ -84,6 +84,7 @@ public class ChatDetailActivity extends AppCompatActivity {
         chatListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 List<ChatMessage> filtered = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
                     ChatMessage msg = c.getValue(ChatMessage.class);
