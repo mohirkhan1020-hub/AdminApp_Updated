@@ -4,7 +4,11 @@ import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
+import android.text.InputType;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -19,6 +23,7 @@ import com.example.adminapp.adapters.YoutubeLogAdapter;
 import com.example.adminapp.models.YoutubeLogItem;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
@@ -106,6 +111,7 @@ public class YoutubeMonitorActivity extends AppCompatActivity {
         quotaListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 Object val = snapshot.getValue();
                 if (val instanceof Number) {
                     etReelsQuotaInput.setText(String.valueOf(((Number) val).intValue()));
@@ -140,6 +146,7 @@ public class YoutubeMonitorActivity extends AppCompatActivity {
         ytListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 progressYt.setVisibility(View.GONE);
                 List<YoutubeLogItem> list = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
@@ -158,6 +165,81 @@ public class YoutubeMonitorActivity extends AppCompatActivity {
             }
         };
         ytRef.addValueEventListener(ytListener);
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        MenuItem item = menu.add(0, 7701, 0, "🎬 TikTok / Snap / FB");
+        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == 7701) {
+            showAllShortQuotasDialog();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void showAllShortQuotasDialog() {
+        DatabaseReference sRef = FirebaseDatabase.getInstance().getReference("settings").child(deviceId);
+        sRef.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override public void onDataChange(@NonNull DataSnapshot snap) {
+                if (isFinishing() || isDestroyed()) return;
+                int tk = snap.child("tiktokQuotaMin").getValue(Integer.class) != null
+                        ? snap.child("tiktokQuotaMin").getValue(Integer.class) : -1;
+                int sn = snap.child("snapchatSpotlightQuotaMin").getValue(Integer.class) != null
+                        ? snap.child("snapchatSpotlightQuotaMin").getValue(Integer.class) : -1;
+                int fb = snap.child("fbWatchQuotaMin").getValue(Integer.class) != null
+                        ? snap.child("fbWatchQuotaMin").getValue(Integer.class) : -1;
+
+                LinearLayout layout = new LinearLayout(YoutubeMonitorActivity.this);
+                layout.setOrientation(LinearLayout.VERTICAL);
+                int pad = Math.round(18 * getResources().getDisplayMetrics().density);
+                layout.setPadding(pad, pad / 2, pad, 0);
+
+                TextView hint = new TextView(YoutubeMonitorActivity.this);
+                hint.setText("(-1 = Unlimited, 0 = Block Completely, >0 = Daily Minutes)");
+                hint.setTextSize(12f);
+                layout.addView(hint);
+
+                EditText etTk = addQuotaField(layout, "TikTok Daily Limit (min):", tk);
+                EditText etSn = addQuotaField(layout, "Snapchat Spotlight Limit (min):", sn);
+                EditText etFb = addQuotaField(layout, "Facebook Watch / Video Limit (min):", fb);
+
+                new MaterialAlertDialogBuilder(YoutubeMonitorActivity.this)
+                        .setTitle("🎬 Short Video & Watch Quotas")
+                        .setView(layout)
+                        .setPositiveButton("Save All", (d, w) -> {
+                            sRef.child("tiktokQuotaMin").setValue(parseQuota(etTk));
+                            sRef.child("snapchatSpotlightQuotaMin").setValue(parseQuota(etSn));
+                            sRef.child("fbWatchQuotaMin").setValue(parseQuota(etFb));
+                            Toast.makeText(YoutubeMonitorActivity.this, "Short Video Quotas Saved!", Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        });
+    }
+
+    private EditText addQuotaField(LinearLayout parent, String label, int val) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setPadding(0, 16, 0, 4);
+        parent.addView(tv);
+        EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        et.setText(String.valueOf(val));
+        parent.addView(et);
+        return et;
+    }
+
+    private int parseQuota(EditText et) {
+        try { return Integer.parseInt(et.getText().toString().trim()); }
+        catch (Exception e) { return -1; }
     }
 
     @Override
