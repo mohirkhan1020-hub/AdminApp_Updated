@@ -40,8 +40,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="12dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="1dp">
+        app:cardCornerRadius="16dp"
+        app:cardElevation="2dp">
 
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/switchBlockUnknownCalls"
