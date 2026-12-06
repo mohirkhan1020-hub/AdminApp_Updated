@@ -179,6 +179,7 @@ public class CallMonitorActivity extends AppCompatActivity {
         callsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 callsLoading = false;
                 List<CallLogItem> list = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
@@ -206,6 +207,7 @@ public class CallMonitorActivity extends AppCompatActivity {
         smsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 smsLoading = false;
                 List<SmsLogItem> list = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
