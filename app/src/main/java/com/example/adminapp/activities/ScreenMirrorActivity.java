@@ -104,7 +104,7 @@ public class ScreenMirrorActivity extends AppCompatActivity {
         frameListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (!snapshot.exists() || isFinishing() || isDestroyed()) return;
+                if (!snapshot.exists() || !isMirroring || isFinishing() || isDestroyed()) return;
                 String b64 = snapshot.child("data").getValue(String.class);
                 Long seqObj = snapshot.child("seq").getValue(Long.class);
                 String fg = snapshot.child("foreground").getValue(String.class);
@@ -131,11 +131,14 @@ public class ScreenMirrorActivity extends AppCompatActivity {
         statusListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (!snapshot.exists() || isFinishing() || isDestroyed()) return;
+                if (!snapshot.exists() || !isMirroring || isFinishing() || isDestroyed()) return;
                 String status = snapshot.child("status").getValue(String.class);
                 String info = snapshot.child("info").getValue(String.class);
                 if (!TextUtils.isEmpty(status)) {
                     tvScreenStatus.setText(status + (!TextUtils.isEmpty(info) ? " • " + info : ""));
+                    if ("ERROR".equalsIgnoreCase(status)) {
+                        progressScreen.setVisibility(View.GONE);
+                    }
                 }
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {}
