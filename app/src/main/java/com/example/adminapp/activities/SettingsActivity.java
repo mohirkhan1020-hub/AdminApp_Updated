@@ -2,12 +2,14 @@ package com.example.adminapp.activities;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.adminapp.R;
+import com.example.adminapp.models.ChildDevice;
 import com.example.adminapp.utils.FirebaseHelper;
 import com.example.adminapp.utils.PinHelper;
 import com.example.adminapp.utils.PrefsHelper;
@@ -15,7 +17,8 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 
-// [11] SettingsActivity: Change 4-digit PIN, Account info, Logout, About
+import java.util.List;
+
 public class SettingsActivity extends AppCompatActivity {
 
     private TextInputEditText etNewPin;
@@ -46,6 +49,8 @@ public class SettingsActivity extends AppCompatActivity {
             tvAccountEmail.setText(firebaseHelper.getCurrentUser().getEmail());
         }
 
+        loadCurrentPinFromFirebase();
+
         btnUpdatePin.setOnClickListener(v -> {
             String pin = etNewPin.getText() != null ? etNewPin.getText().toString().trim() : "";
             if (!PinHelper.isValidPin(pin)) {
@@ -53,6 +58,7 @@ public class SettingsActivity extends AppCompatActivity {
                 return;
             }
             firebaseHelper.savePin(deviceId, pin, (success, msg) -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (success) {
                     prefsHelper.setDefaultPin(pin);
                     Toast.makeText(this, R.string.msg_pin_updated, Toast.LENGTH_SHORT).show();
@@ -70,5 +76,32 @@ public class SettingsActivity extends AppCompatActivity {
             startActivity(intent);
             finish();
         });
+    }
+
+    private void loadCurrentPinFromFirebase() {
+        if (!TextUtils.isEmpty(deviceId)) {
+            firebaseHelper.fetchSettings(deviceId, (limitMin, start, end, pin) -> {
+                if (!isFinishing() && !isDestroyed() && PinHelper.isValidPin(pin)) {
+                    prefsHelper.setDefaultPin(pin);
+                    etNewPin.setText(pin);
+                }
+            });
+        } else {
+            firebaseHelper.loadMyChildren(new FirebaseHelper.ChildrenCallback() {
+                @Override
+                public void onLoaded(List<ChildDevice> devices) {
+                    if (isFinishing() || isDestroyed() || devices == null || devices.isEmpty()) return;
+                    firebaseHelper.fetchSettings(devices.get(0).getDeviceId(), (limitMin, start, end, pin) -> {
+                        if (!isFinishing() && !isDestroyed() && PinHelper.isValidPin(pin)) {
+                            prefsHelper.setDefaultPin(pin);
+                            etNewPin.setText(pin);
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(String message) {}
+            });
+        }
     }
 }
