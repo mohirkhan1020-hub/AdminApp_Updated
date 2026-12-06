@@ -125,6 +125,7 @@ public class ChatMonitorActivity extends AppCompatActivity {
         chatListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 progressChat.setVisibility(View.GONE);
                 allMessagesForDate.clear();
                 for (DataSnapshot c : snapshot.getChildren()) {
