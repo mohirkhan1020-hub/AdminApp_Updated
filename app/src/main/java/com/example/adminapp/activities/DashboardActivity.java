@@ -93,14 +93,25 @@ public class DashboardActivity extends AppCompatActivity {
         tx.commit();
     }
 
+    private static final int MENU_SECURITY_CONTROL = 9001;
+
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_dashboard_top, menu);
+        MenuItem secItem = menu.add(0, MENU_SECURITY_CONTROL, 0, "🛡️ Security");
+        secItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == MENU_SECURITY_CONTROL) {
+            Intent intent = new Intent(this, SecurityControlActivity.class);
+            intent.putExtra(SecurityControlActivity.EXTRA_DEVICE_ID, deviceId);
+            intent.putExtra(SecurityControlActivity.EXTRA_DEVICE_NAME, deviceName);
+            startActivity(intent);
+            return true;
+        }
         if (item.getItemId() == R.id.action_settings) {
             Intent intent = new Intent(this, SettingsActivity.class);
             intent.putExtra(EXTRA_DEVICE_ID, deviceId);
