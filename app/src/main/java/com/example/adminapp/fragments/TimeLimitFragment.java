@@ -90,8 +90,8 @@ public class TimeLimitFragment extends Fragment {
         firebaseHelper.fetchSettings(deviceId, (limitMin, start, end, pin) -> {
             if (!isAdded()) return;
             circularSlider.setMinutes(limitMin);
-            sleepStart = start;
-            sleepEnd = end;
+            sleepStart = !TextUtils.isEmpty(start) ? start : "22:00";
+            sleepEnd = !TextUtils.isEmpty(end) ? end : "07:00";
             btnSleepStart.setText(sleepStart);
             btnSleepEnd.setText(sleepEnd);
         });
@@ -138,6 +138,7 @@ public class TimeLimitFragment extends Fragment {
     }
 
     private void saveAllSecurityAndDowntime() {
+        if (!isAdded()) return;
         firebaseHelper.saveSchedulesAndTamper(
                 deviceId,
                 existingSchedules,
@@ -145,10 +146,15 @@ public class TimeLimitFragment extends Fragment {
                 switchGuardPlayStore.isChecked(),
                 switchAutoLockNew.isChecked(),
                 (ok, msg) -> {
+                    if (!isAdded()) return;
+                    if (!ok) {
+                        Toast.makeText(requireContext(), msg != null ? msg : "Failed to save", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     firebaseHelper.saveMonitorPrefs(deviceId, switchMonitorAllNotifs.isChecked(), existingKeywords, (ok2, m2) -> {
                         if (isAdded()) {
                             Toast.makeText(requireContext(),
-                                    ok ? "Downtime & security settings saved!" : msg,
+                                    ok2 ? "Downtime & security settings saved!" : m2,
                                     Toast.LENGTH_SHORT).show();
                         }
                     });
@@ -157,6 +163,7 @@ public class TimeLimitFragment extends Fragment {
     }
 
     private void renderDowntimeList() {
+        if (!isAdded()) return;
         layoutDowntimeList.removeAllViews();
         tvNoDowntimes.setVisibility(existingSchedules.isEmpty() ? View.VISIBLE : View.GONE);
 
@@ -182,9 +189,11 @@ public class TimeLimitFragment extends Fragment {
             btnDel.setTextColor(0xFFDC2626);
             btnDel.setPadding(16, 4, 8, 4);
             btnDel.setOnClickListener(v -> {
-                existingSchedules.remove(index);
-                renderDowntimeList();
-                saveAllSecurityAndDowntime();
+                if (index >= 0 && index < existingSchedules.size()) {
+                    existingSchedules.remove(index);
+                    renderDowntimeList();
+                    saveAllSecurityAndDowntime();
+                }
             });
             row.addView(btnDel);
 
@@ -193,6 +202,7 @@ public class TimeLimitFragment extends Fragment {
     }
 
     private void showAddDowntimeDialog() {
+        if (!isAdded()) return;
         LinearLayout container = new LinearLayout(requireContext());
         container.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (18 * getResources().getDisplayMetrics().density);
@@ -233,6 +243,7 @@ public class TimeLimitFragment extends Fragment {
                 .setTitle("Add Downtime Schedule")
                 .setView(container)
                 .setPositiveButton("Add", (d, w) -> {
+                    if (!isAdded()) return;
                     String label = etLabel.getText().toString().trim();
                     if (TextUtils.isEmpty(label)) label = "Downtime";
                     String days = spDays.getSelectedItem().toString();
@@ -245,6 +256,7 @@ public class TimeLimitFragment extends Fragment {
     }
 
     private void updateMinutesLabel(int mins) {
+        if (!isAdded()) return;
         tvLimitMinutes.setText(mins == 0
                 ? getString(R.string.unlimited_label)
                 : getString(R.string.minutes_unit, mins));
@@ -253,6 +265,7 @@ public class TimeLimitFragment extends Fragment {
     private interface TimeCallback { void onPicked(String hhmm); }
 
     private void pickTime(String current, TimeCallback cb) {
+        if (!isAdded()) return;
         int h = 22, m = 0;
         try {
             String[] parts = current.split(":");
