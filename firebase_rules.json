@@ -18,13 +18,25 @@
         ".write": "auth != null"
       }
     },
+    "updates": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
     "devices": {
       "$deviceId": {
         ".read": "auth != null",
         ".write": "auth != null",
         "chats": {
           "$date": {
-            ".indexOn": ["sender"]
+            ".indexOn": ["sender", "timestamp"]
+          }
+        },
+        "alerts": {
+          ".indexOn": ["time"]
+        },
+        "events": {
+          "$date": {
+            ".indexOn": ["timestamp"]
           }
         }
       }
