@@ -201,6 +201,7 @@ public class WebSafetyActivity extends AppCompatActivity {
         webLimitListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 Object val = snapshot.getValue();
                 etWebTimeLimit.setText(val instanceof Number ? String.valueOf(((Number) val).intValue()) : "0");
             }
@@ -211,6 +212,7 @@ public class WebSafetyActivity extends AppCompatActivity {
         settingsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 isUpdatingUi = true;
                 Boolean adultBlock = snapshot.child("blockAdultSites").getValue(Boolean.class);
                 switchAdultBlock.setChecked(adultBlock == null || adultBlock);
@@ -277,6 +279,7 @@ public class WebSafetyActivity extends AppCompatActivity {
         historyListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
                 List<WebLog> logs = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
                     WebLog log = c.getValue(WebLog.class);
