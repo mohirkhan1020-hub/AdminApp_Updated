@@ -127,27 +127,41 @@ public class OneWayAudioActivity extends AppCompatActivity {
         int sampleRate = 8000;
         int minBuf = AudioTrack.getMinBufferSize(sampleRate,
                 AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        if (minBuf <= 0) minBuf = 8000;
 
-        audioTrack = new AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build())
-                .setAudioFormat(new AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build())
-                .setBufferSizeInBytes(Math.max(minBuf, 16000))
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build();
-        audioTrack.play();
+        try {
+            audioTrack = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build())
+                    .setBufferSizeInBytes(Math.max(minBuf, 16000))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build();
+
+            if (audioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
+                releaseAudioTrack();
+                tvAudioStatus.setText("Audio hardware unavailable");
+                return;
+            }
+            audioTrack.play();
+        } catch (Exception e) {
+            releaseAudioTrack();
+            tvAudioStatus.setText("Audio init error: " + e.getMessage());
+            return;
+        }
 
         playbackThread = new Thread(() -> {
             while (isListening) {
                 try {
                     byte[] pcm = audioQueue.poll(300, TimeUnit.MILLISECONDS);
-                    if (pcm != null && audioTrack != null && !isMuted) {
+                    if (pcm != null && audioTrack != null
+                            && audioTrack.getState() == AudioTrack.STATE_INITIALIZED && !isMuted) {
                         audioTrack.write(pcm, 0, pcm.length);
                     }
                 } catch (InterruptedException e) {
@@ -166,7 +180,9 @@ public class OneWayAudioActivity extends AppCompatActivity {
         audioQueue.clear();
         if (audioTrack != null) {
             try {
-                audioTrack.stop();
+                if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                    audioTrack.stop();
+                }
                 audioTrack.release();
             } catch (Exception ignored) {}
             audioTrack = null;
@@ -202,7 +218,7 @@ public class OneWayAudioActivity extends AppCompatActivity {
         statusListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                if (!snapshot.exists() || isFinishing()) return;
+                if (!snapshot.exists() || !isListening || isFinishing()) return;
                 String status = snapshot.child("status").getValue(String.class);
                 String info = snapshot.child("info").getValue(String.class);
                 if (!TextUtils.isEmpty(status)) {
