@@ -784,14 +784,5 @@ public class HomeFragment extends Fragment {
             toast("রেকর্ড শুরু করা যায়নি: " + e.getMessage());
         }
     }
-                } catch (Exception e) {
-                    toast("ভয়েস পাঠানো যায়নি: " + e.getMessage());
-                }
-            }, 5000L); // ৫ সেকেন্ড
-        } catch (Exception e) {
-            try { rec.release(); } catch (Exception ignored) {}
-            toast("রেকর্ড শুরু করা যায়নি: " + e.getMessage());
-        }
-    }
 
 }
