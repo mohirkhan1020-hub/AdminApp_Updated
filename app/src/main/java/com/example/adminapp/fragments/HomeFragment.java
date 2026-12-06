@@ -66,8 +66,7 @@ public class HomeFragment extends Fragment {
     private boolean instantBlockEnabled = false;
     private boolean isUpdatingUi = false;
 
-    private SwitchMaterial switchInstantBlock, switchWifiLock, switchDataLock, switchRemoteWifi;
-    private SwitchMaterial switchPowerLock, switchAntiUninstall, switchQsIconsLock;
+    private SwitchMaterial switchInstantBlock, switchAntiUninstall;
     private SwitchMaterial switchGoogleSearchBlock, switchGuardSettingsHome, switchGuardPlayStoreHome;
     private SwitchMaterial switchAutoLockNewHome, switchAdultWebHome, switchBlockUnknownCallsHome;
     private SwitchMaterial switchMonitorAllNotifsHome;
@@ -190,12 +189,7 @@ public class HomeFragment extends Fragment {
 
     private void setupAllControlSwitches(View view) {
         switchInstantBlock = view.findViewById(R.id.switchInstantBlock);
-        switchWifiLock = view.findViewById(R.id.switchWifiLock);
-        switchDataLock = view.findViewById(R.id.switchDataLock);
-        switchRemoteWifi = view.findViewById(R.id.switchRemoteWifi);
-        switchPowerLock = view.findViewById(R.id.switchPowerLock);
         switchAntiUninstall = view.findViewById(R.id.switchAntiUninstall);
-        switchQsIconsLock = view.findViewById(R.id.switchQsIconsLock);
         switchGoogleSearchBlock = view.findViewById(R.id.switchGoogleSearchBlock);
         switchGuardSettingsHome = view.findViewById(R.id.switchGuardSettingsHome);
         switchGuardPlayStoreHome = view.findViewById(R.id.switchGuardPlayStoreHome);
@@ -208,8 +202,7 @@ public class HomeFragment extends Fragment {
             switchInstantBlock.setOnCheckedChangeListener((btn, checked) -> {
                 if (isUpdatingUi) return;
                 firebaseHelper.sendInstantBlock(deviceId, checked, (ok, msg) -> {
-                    if (isAdded()) Toast.makeText(requireContext(),
-                            checked ? "Device Instant Blocked!" : "Instant Block Lifted", Toast.LENGTH_SHORT).show();
+                    if (isAdded()) toast(checked ? "Device Instant Blocked!" : "Instant Block Lifted");
                 });
             });
         }
@@ -219,50 +212,11 @@ public class HomeFragment extends Fragment {
             });
         }
 
-        if (switchWifiLock != null) {
-            switchWifiLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockWifiToggle", checked, null);
-                boolean anyNet = checked || (switchDataLock != null && switchDataLock.isChecked());
-                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
-                toast(checked ? "Wi-Fi Lock ON" : "Wi-Fi Lock OFF");
-            });
-        }
-        if (switchDataLock != null) {
-            switchDataLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockDataToggle", checked, null);
-                boolean anyNet = checked || (switchWifiLock != null && switchWifiLock.isChecked());
-                firebaseHelper.setShieldFlag(deviceId, "blockNetworkToggles", anyNet, null);
-                toast(checked ? "Mobile Data Lock ON" : "Mobile Data Lock OFF");
-            });
-        }
-        if (switchRemoteWifi != null) {
-            switchRemoteWifi.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingUi) return;
-                firebaseHelper.sendRemoteWifiToggle(deviceId, checked, null);
-                toast(checked ? "Remote Wi-Fi ON command sent" : "Remote Wi-Fi OFF command sent");
-            });
-        }
-        if (switchPowerLock != null) {
-            switchPowerLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockPowerMenu", checked, null);
-                toast(checked ? "Power Button Lock ON" : "Power Button Lock OFF");
-            });
-        }
         if (switchAntiUninstall != null) {
             switchAntiUninstall.setOnCheckedChangeListener((btn, checked) -> {
                 if (isUpdatingUi) return;
                 firebaseHelper.setShieldFlag(deviceId, "preventUninstall", checked, null);
                 toast(checked ? "Anti-Delete Protection ON" : "Anti-Delete Protection OFF");
-            });
-        }
-        if (switchQsIconsLock != null) {
-            switchQsIconsLock.setOnCheckedChangeListener((btn, checked) -> {
-                if (isUpdatingUi) return;
-                firebaseHelper.setShieldFlag(deviceId, "blockQuickSettingsIcons", checked, null);
-                toast(checked ? "Quick Settings Shield ON" : "Quick Settings Shield OFF");
             });
         }
         if (switchGoogleSearchBlock != null) {
@@ -321,28 +275,17 @@ public class HomeFragment extends Fragment {
                 if (!isAdded()) return;
                 isUpdatingUi = true;
                 DataSnapshot t = snapshot.child("antiTamper");
-                Boolean bn = t.child("blockNetworkToggles").getValue(Boolean.class);
-                Boolean bw = t.child("blockWifiToggle").getValue(Boolean.class);
-                Boolean bd = t.child("blockDataToggle").getValue(Boolean.class);
-                Boolean bp = t.child("blockPowerMenu").getValue(Boolean.class);
                 Boolean pu = t.child("preventUninstall").getValue(Boolean.class);
-                Boolean bq = t.child("blockQuickSettingsIcons").getValue(Boolean.class);
                 Boolean gs = t.child("guardSettings").getValue(Boolean.class);
                 Boolean gp = t.child("guardPlayStore").getValue(Boolean.class);
                 Boolean al = t.child("autoLockNewApps").getValue(Boolean.class);
 
-                Boolean remoteWifi = snapshot.child("remoteWifiEnabled").getValue(Boolean.class);
                 Boolean googleBlk = snapshot.child("blockGoogleSearch").getValue(Boolean.class);
                 Boolean adultBlk = snapshot.child("webSafety").child("blockAdultSites").getValue(Boolean.class);
                 Boolean unkCall = snapshot.child("blockUnknownCalls").getValue(Boolean.class);
                 Boolean monNotif = snapshot.child("monitorAllNotifications").getValue(Boolean.class);
 
-                if (switchWifiLock != null) switchWifiLock.setChecked(bw != null ? bw : (bn == null || bn));
-                if (switchDataLock != null) switchDataLock.setChecked(bd != null ? bd : (bn == null || bn));
-                if (switchRemoteWifi != null) switchRemoteWifi.setChecked(remoteWifi == null || remoteWifi);
-                if (switchPowerLock != null) switchPowerLock.setChecked(bp == null || bp);
                 if (switchAntiUninstall != null) switchAntiUninstall.setChecked(pu == null || pu);
-                if (switchQsIconsLock != null) switchQsIconsLock.setChecked(bq == null || bq);
                 if (switchGoogleSearchBlock != null) switchGoogleSearchBlock.setChecked(Boolean.TRUE.equals(googleBlk));
                 if (switchGuardSettingsHome != null) switchGuardSettingsHome.setChecked(gs == null || gs);
                 if (switchGuardPlayStoreHome != null) switchGuardPlayStoreHome.setChecked(Boolean.TRUE.equals(gp));
