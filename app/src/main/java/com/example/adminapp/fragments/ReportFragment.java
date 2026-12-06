@@ -39,7 +39,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// [9] ReportFragment: Date Picker + PieChart + 7-day BarChart + App Usage List
 public class ReportFragment extends Fragment {
 
     private static final String ARG_ID = "arg_id";
@@ -48,6 +47,8 @@ public class ReportFragment extends Fragment {
     private PieChart pieChart;
     private BarChart barChart;
     private TextView tvNoUsage;
+    private Chip chipCustom;
+    private CharSequence defaultCustomLabel = "Custom";
     private UsageAdapter usageAdapter;
     private AdminViewModel viewModel;
     private final List<String> last7Dates = new ArrayList<>();
@@ -79,7 +80,8 @@ public class ReportFragment extends Fragment {
         RecyclerView rvUsageApps = view.findViewById(R.id.rvUsageApps);
         Chip chipToday = view.findViewById(R.id.chipToday);
         Chip chipYesterday = view.findViewById(R.id.chipYesterday);
-        Chip chipCustom = view.findViewById(R.id.chipCustom);
+        chipCustom = view.findViewById(R.id.chipCustom);
+        defaultCustomLabel = chipCustom.getText();
 
         usageAdapter = new UsageAdapter();
         rvUsageApps.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -89,7 +91,6 @@ public class ReportFragment extends Fragment {
         viewModel.getUsage().observe(getViewLifecycleOwner(), this::renderPieAndList);
         viewModel.getWeeklyUsage().observe(getViewLifecycleOwner(), this::renderWeeklyBarChart);
 
-        // Prepare last 7 date keys
         last7Dates.clear();
         for (int i = 6; i >= 0; i--) {
             Calendar c = Calendar.getInstance();
@@ -100,8 +101,14 @@ public class ReportFragment extends Fragment {
         viewModel.loadUsageForDate(deviceId, getDateOffset(0));
         viewModel.loadWeeklyTotals(deviceId, last7Dates);
 
-        chipToday.setOnClickListener(v -> viewModel.loadUsageForDate(deviceId, getDateOffset(0)));
-        chipYesterday.setOnClickListener(v -> viewModel.loadUsageForDate(deviceId, getDateOffset(-1)));
+        chipToday.setOnClickListener(v -> {
+            chipCustom.setText(defaultCustomLabel);
+            viewModel.loadUsageForDate(deviceId, getDateOffset(0));
+        });
+        chipYesterday.setOnClickListener(v -> {
+            chipCustom.setText(defaultCustomLabel);
+            viewModel.loadUsageForDate(deviceId, getDateOffset(-1));
+        });
         chipCustom.setOnClickListener(v -> openCustomDatePicker());
     }
 
@@ -116,7 +123,9 @@ public class ReportFragment extends Fragment {
         new DatePickerDialog(requireContext(), (dp, y, m, d) -> {
             Calendar picked = Calendar.getInstance();
             picked.set(y, m, d);
-            viewModel.loadUsageForDate(deviceId, sdf.format(picked.getTime()));
+            String dateKey = sdf.format(picked.getTime());
+            chipCustom.setText(dateKey);
+            viewModel.loadUsageForDate(deviceId, dateKey);
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show();
     }
 
@@ -155,9 +164,10 @@ public class ReportFragment extends Fragment {
 
         for (int i = 0; i < last7Dates.size(); i++) {
             String date = last7Dates.get(i);
-            long val = totals.containsKey(date) ? totals.get(date) : 0L;
+            Long valObj = totals.get(date);
+            long val = valObj != null ? valObj : 0L;
             entries.add(new BarEntry(i, val));
-            labels.add(date.substring(5)); // MM-dd
+            labels.add(date.substring(5));
         }
 
         BarDataSet dataSet = new BarDataSet(entries, "Screen Time (min)");
