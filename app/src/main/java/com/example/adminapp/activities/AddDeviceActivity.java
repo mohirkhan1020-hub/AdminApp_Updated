@@ -33,6 +33,7 @@ public class AddDeviceActivity extends AppCompatActivity {
     private ValueEventListener linkedListener;
     private String activeDeviceId = "";
     private String activeCode = "";
+    private boolean deviceLinkedSuccess = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,6 +66,11 @@ public class AddDeviceActivity extends AppCompatActivity {
 
     private void startNewPairingSession() {
         cleanupListeners();
+        if (!deviceLinkedSuccess && !activeDeviceId.isEmpty()) {
+            firebaseHelper.cleanupUnlinkedDevice(activeCode, activeDeviceId);
+            activeDeviceId = "";
+            activeCode = "";
+        }
         btnRegenerate.setVisibility(View.GONE);
         progressWaiting.setVisibility(View.VISIBLE);
         tvWaitingStatus.setText(R.string.waiting_for_child);
@@ -112,14 +118,19 @@ public class AddDeviceActivity extends AppCompatActivity {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
                 if (Boolean.TRUE.equals(snapshot.getValue(Boolean.class))) {
+                    deviceLinkedSuccess = true;
                     cleanupListeners();
                     if (isFinishing() || isDestroyed()) return;
-                    Toast.makeText(AddDeviceActivity.this, R.string.msg_child_linked, Toast.LENGTH_SHORT).show();
-                    Intent intent = new Intent(AddDeviceActivity.this, DashboardActivity.class);
-                    intent.putExtra(DashboardActivity.EXTRA_DEVICE_ID, deviceId);
-                    intent.putExtra(DashboardActivity.EXTRA_DEVICE_NAME, "Child Device");
-                    startActivity(intent);
-                    finish();
+                    firebaseHelper.fetchDeviceName(deviceId, (ok, realName) -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        Toast.makeText(AddDeviceActivity.this, R.string.msg_child_linked, Toast.LENGTH_SHORT).show();
+                        Intent intent = new Intent(AddDeviceActivity.this, DashboardActivity.class);
+                        intent.putExtra(DashboardActivity.EXTRA_DEVICE_ID, deviceId);
+                        intent.putExtra(DashboardActivity.EXTRA_DEVICE_NAME,
+                                realName != null ? realName : "Child Device");
+                        startActivity(intent);
+                        finish();
+                    });
                 }
             }
 
@@ -143,6 +154,9 @@ public class AddDeviceActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         cleanupListeners();
+        if (!deviceLinkedSuccess && isFinishing() && !activeDeviceId.isEmpty()) {
+            firebaseHelper.cleanupUnlinkedDevice(activeCode, activeDeviceId);
+        }
         super.onDestroy();
     }
 }
