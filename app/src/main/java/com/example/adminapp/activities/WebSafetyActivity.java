@@ -140,7 +140,7 @@ public class WebSafetyActivity extends AppCompatActivity {
             String domain = cleanDomain(etDomainInput.getText().toString());
             if (!TextUtils.isEmpty(domain) && !currentBlockedDomains.contains(domain)) {
                 currentBlockedDomains.add(domain);
-                settingsRef.child("blockedDomains").setValue(currentBlockedDomains);
+                settingsRef.child("blockedDomains").setValue(new ArrayList<>(currentBlockedDomains));
                 etDomainInput.setText("");
                 Toast.makeText(this, "Domain blocked!", Toast.LENGTH_SHORT).show();
             }
@@ -150,7 +150,7 @@ public class WebSafetyActivity extends AppCompatActivity {
             String domain = cleanDomain(etAllowedDomainInput.getText().toString());
             if (!TextUtils.isEmpty(domain) && !currentAllowedDomains.contains(domain)) {
                 currentAllowedDomains.add(domain);
-                settingsRef.child("allowedDomains").setValue(currentAllowedDomains);
+                settingsRef.child("allowedDomains").setValue(new ArrayList<>(currentAllowedDomains));
                 etAllowedDomainInput.setText("");
                 Toast.makeText(this, "Domain added to whitelist!", Toast.LENGTH_SHORT).show();
             }
@@ -166,10 +166,17 @@ public class WebSafetyActivity extends AppCompatActivity {
 
     private String cleanDomain(String raw) {
         if (raw == null) return "";
-        return raw.trim().toLowerCase(Locale.ROOT)
+        String d = raw.trim().toLowerCase(Locale.ROOT)
                 .replace("https://", "")
                 .replace("http://", "")
                 .replace("www.", "");
+        int slashIdx = d.indexOf('/');
+        if (slashIdx > 0) d = d.substring(0, slashIdx);
+        int queryIdx = d.indexOf('?');
+        if (queryIdx > 0) d = d.substring(0, queryIdx);
+        int colonIdx = d.indexOf(':');
+        if (colonIdx > 0) d = d.substring(0, colonIdx);
+        return d.trim();
     }
 
     private void saveCategories() {
@@ -246,13 +253,14 @@ public class WebSafetyActivity extends AppCompatActivity {
         if (updateEmptyLabel) {
             tvNoDomains.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
         }
-        for (final String domain : list) {
+        for (final String domain : new ArrayList<>(list)) {
             Chip chip = new Chip(this);
             chip.setText(domain);
             chip.setCloseIconVisible(true);
             chip.setOnCloseIconClickListener(v -> {
+                v.setEnabled(false);
                 list.remove(domain);
-                settingsRef.child(key).setValue(list);
+                settingsRef.child(key).setValue(new ArrayList<>(list));
                 Toast.makeText(this, "Removed " + domain, Toast.LENGTH_SHORT).show();
             });
             group.addView(chip);
