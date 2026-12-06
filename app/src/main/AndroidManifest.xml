@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <application
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -69,5 +69,11 @@
         <activity
             android:name=".activities.FlaggedImagesActivity"
             android:exported="false" />
+            <activity android:name=".activities.SecurityControlActivity" android:exported="false" />
+            <activity android:name=".activities.SearchHistoryActivity" android:exported="false" />
+            <activity android:name=".activities.SnapshotsActivity" android:exported="false" />
+            <activity android:name=".activities.ActivityTimelineActivity" android:exported="false" />
+            <activity android:name=".activities.DeepMonitorActivity" android:exported="false" />
+        <activity android:name=".activities.ChoreManagerActivity" android:exported="false" />
     </application>
 </manifest>
