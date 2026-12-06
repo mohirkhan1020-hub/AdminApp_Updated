@@ -41,7 +41,8 @@ public class CallMonitorActivity extends AppCompatActivity {
 
     private String deviceId = "";
     private String selectedDate = "";
-    private int currentTab = 0; // 0 = Calls, 1 = SMS
+    private int currentTab = 0;
+    private boolean isUpdatingUi = false;
 
     private SwitchMaterial switchBlockUnknownCalls;
     private View cardUnknownCallToggle;
@@ -54,6 +55,8 @@ public class CallMonitorActivity extends AppCompatActivity {
 
     private boolean callsEmpty = true;
     private boolean smsEmpty = true;
+    private boolean callsLoading = false;
+    private boolean smsLoading = false;
 
     private DatabaseReference settingsRef, callsRef, smsRef;
     private ValueEventListener settingsListener, callsListener, smsListener;
@@ -97,12 +100,11 @@ public class CallMonitorActivity extends AppCompatActivity {
                 .child(deviceId).child("blockUnknownCalls");
 
         switchBlockUnknownCalls.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (buttonView.isPressed()) {
-                settingsRef.setValue(isChecked);
-                Toast.makeText(this,
-                        isChecked ? "Unknown callers will be blocked" : "Unknown caller blocking disabled",
-                        Toast.LENGTH_SHORT).show();
-            }
+            if (isUpdatingUi) return;
+            settingsRef.setValue(isChecked);
+            Toast.makeText(this,
+                    isChecked ? "Unknown callers will be blocked" : "Unknown caller blocking disabled",
+                    Toast.LENGTH_SHORT).show();
         });
 
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
@@ -128,12 +130,14 @@ public class CallMonitorActivity extends AppCompatActivity {
             cardUnknownCallToggle.setVisibility(View.VISIBLE);
             recyclerCalls.setVisibility(View.VISIBLE);
             recyclerSms.setVisibility(View.GONE);
-            tvNoCalls.setVisibility(callsEmpty ? View.VISIBLE : View.GONE);
+            progressCalls.setVisibility(callsLoading ? View.VISIBLE : View.GONE);
+            tvNoCalls.setVisibility(!callsLoading && callsEmpty ? View.VISIBLE : View.GONE);
         } else {
             cardUnknownCallToggle.setVisibility(View.GONE);
             recyclerCalls.setVisibility(View.GONE);
             recyclerSms.setVisibility(View.VISIBLE);
-            tvNoCalls.setVisibility(smsEmpty ? View.VISIBLE : View.GONE);
+            progressCalls.setVisibility(smsLoading ? View.VISIBLE : View.GONE);
+            tvNoCalls.setVisibility(!smsLoading && smsEmpty ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -141,8 +145,11 @@ public class CallMonitorActivity extends AppCompatActivity {
         settingsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (isFinishing() || isDestroyed()) return;
+                isUpdatingUi = true;
                 Boolean enabled = snapshot.getValue(Boolean.class);
                 switchBlockUnknownCalls.setChecked(Boolean.TRUE.equals(enabled));
+                isUpdatingUi = false;
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {}
         };
@@ -162,8 +169,9 @@ public class CallMonitorActivity extends AppCompatActivity {
         if (callsRef != null && callsListener != null) callsRef.removeEventListener(callsListener);
         if (smsRef != null && smsListener != null) smsRef.removeEventListener(smsListener);
 
-        progressCalls.setVisibility(View.VISIBLE);
-        tvNoCalls.setVisibility(View.GONE);
+        callsLoading = true;
+        smsLoading = true;
+        updateTabVisibility();
 
         callsRef = FirebaseDatabase.getInstance().getReference("devices")
                 .child(deviceId).child("callLogs").child(date);
@@ -171,7 +179,7 @@ public class CallMonitorActivity extends AppCompatActivity {
         callsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                progressCalls.setVisibility(View.GONE);
+                callsLoading = false;
                 List<CallLogItem> list = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
                     CallLogItem item = c.getValue(CallLogItem.class);
@@ -186,7 +194,8 @@ public class CallMonitorActivity extends AppCompatActivity {
                 updateTabVisibility();
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {
-                progressCalls.setVisibility(View.GONE);
+                callsLoading = false;
+                updateTabVisibility();
             }
         };
         callsRef.addValueEventListener(callsListener);
@@ -197,7 +206,7 @@ public class CallMonitorActivity extends AppCompatActivity {
         smsListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                progressCalls.setVisibility(View.GONE);
+                smsLoading = false;
                 List<SmsLogItem> list = new ArrayList<>();
                 for (DataSnapshot c : snapshot.getChildren()) {
                     SmsLogItem item = c.getValue(SmsLogItem.class);
@@ -212,7 +221,8 @@ public class CallMonitorActivity extends AppCompatActivity {
                 updateTabVisibility();
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {
-                progressCalls.setVisibility(View.GONE);
+                smsLoading = false;
+                updateTabVisibility();
             }
         };
         smsRef.addValueEventListener(smsListener);
