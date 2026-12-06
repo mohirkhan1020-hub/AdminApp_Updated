@@ -39,10 +39,15 @@ public class FlaggedImageAdapter extends RecyclerView.Adapter<FlaggedImageAdapte
         void onDelete(FlaggedImageItem item);
     }
 
+    private static final ExecutorService SHARED_DECODE_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "FlaggedDecodeThread");
+        t.setDaemon(true);
+        return t;
+    });
+
     private final List<FlaggedImageItem> items = new ArrayList<>();
     private final Set<String> revealedIds = new HashSet<>();
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("hh:mm a", Locale.getDefault());
-    private final ExecutorService decodeExecutor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final LruCache<String, Bitmap> cache = new LruCache<>(24);
     private final OnDeleteClickListener deleteListener;
@@ -80,9 +85,11 @@ public class FlaggedImageAdapter extends RecyclerView.Adapter<FlaggedImageAdapte
         holder.btnToggleReveal.setText(revealed ? "Hide" : "Reveal");
 
         holder.btnToggleReveal.setOnClickListener(v -> {
+            int adapterPos = holder.getBindingAdapterPosition();
+            if (adapterPos == RecyclerView.NO_POSITION) return;
             if (revealedIds.contains(key)) revealedIds.remove(key);
             else revealedIds.add(key);
-            notifyItemChanged(holder.getBindingAdapterPosition());
+            notifyItemChanged(adapterPos);
         });
 
         holder.btnDelete.setOnClickListener(v -> {
@@ -97,7 +104,7 @@ public class FlaggedImageAdapter extends RecyclerView.Adapter<FlaggedImageAdapte
                 holder.ivThumb.setOnClickListener(v -> showFullScreen(ctx, cached));
             } else {
                 holder.ivThumb.setImageBitmap(null);
-                decodeExecutor.execute(() -> {
+                SHARED_DECODE_EXECUTOR.execute(() -> {
                     try {
                         byte[] bytes = Base64.decode(item.getImageData(), Base64.DEFAULT);
                         Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
@@ -124,6 +131,7 @@ public class FlaggedImageAdapter extends RecyclerView.Adapter<FlaggedImageAdapte
         Dialog d = new Dialog(ctx, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         ImageView iv = new ImageView(ctx);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setImageBitmap(bmp);
         iv.setBackgroundColor(0xFF000000);
         iv.setOnClickListener(v -> d.dismiss());
