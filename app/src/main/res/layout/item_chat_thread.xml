@@ -9,7 +9,7 @@
     android:focusable="true"
     app:cardBackgroundColor="#FFFFFF"
     app:cardCornerRadius="14dp"
-    app:cardElevation="1dp"
+    app:cardElevation="2dp"
     app:strokeColor="#E2E8F0"
     app:strokeWidth="1dp">
 
