@@ -26,7 +26,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-// [10] AlertsFragment: Real-time child alerts + swipe-to-dismiss + empty state
 public class AlertsFragment extends Fragment {
 
     private static final String ARG_ID = "arg_id";
@@ -66,7 +65,6 @@ public class AlertsFragment extends Fragment {
         rvAlerts.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvAlerts.setAdapter(adapter);
 
-        // Swipe-to-dismiss
         new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
             @Override
             public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh,
@@ -77,10 +75,15 @@ public class AlertsFragment extends Fragment {
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder vh, int direction) {
                 int pos = vh.getBindingAdapterPosition();
+                if (pos == RecyclerView.NO_POSITION) return;
                 Alert alert = adapter.getAlertAt(pos);
                 adapter.removeAt(pos);
-                firebaseHelper.dismissAlert(deviceId, alert.getAlertId());
-                Toast.makeText(requireContext(), R.string.msg_alert_dismissed, Toast.LENGTH_SHORT).show();
+                if (alert != null && alert.getAlertId() != null) {
+                    firebaseHelper.dismissAlert(deviceId, alert.getAlertId());
+                }
+                if (isAdded()) {
+                    Toast.makeText(requireContext(), R.string.msg_alert_dismissed, Toast.LENGTH_SHORT).show();
+                }
             }
         }).attachToRecyclerView(rvAlerts);
 
