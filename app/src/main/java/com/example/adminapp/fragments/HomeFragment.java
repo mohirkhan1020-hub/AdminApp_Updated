@@ -1,34 +1,47 @@
 package com.example.adminapp.fragments;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.media.MediaRecorder;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
+import android.util.Base64;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.example.adminapp.R;
+import com.example.adminapp.activities.ActivityTimelineActivity;
 import com.example.adminapp.activities.CallMonitorActivity;
 import com.example.adminapp.activities.ChatMonitorActivity;
+import com.example.adminapp.activities.ChoreManagerActivity;
 import com.example.adminapp.activities.DashboardActivity;
+import com.example.adminapp.activities.DeepMonitorActivity;
 import com.example.adminapp.activities.FlaggedImagesActivity;
 import com.example.adminapp.activities.LocationMapActivity;
 import com.example.adminapp.activities.NotificationsMonitorActivity;
 import com.example.adminapp.activities.OneWayAudioActivity;
 import com.example.adminapp.activities.RemoteCameraActivity;
 import com.example.adminapp.activities.ScreenMirrorActivity;
-import com.example.adminapp.activities.ActivityTimelineActivity;
 import com.example.adminapp.activities.SearchHistoryActivity;
-import com.example.adminapp.activities.DeepMonitorActivity;
-import com.example.adminapp.activities.ChoreManagerActivity;
 import com.example.adminapp.activities.SecurityControlActivity;
 import com.example.adminapp.activities.SnapshotsActivity;
 import com.example.adminapp.activities.SocialAlertsActivity;
@@ -47,6 +60,9 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -68,17 +84,11 @@ public class HomeFragment extends Fragment {
 
     private ValueEventListener deviceListener, requestListener, instantBlockListener, allSettingsListener, flashlightStateListener;
     private DatabaseReference flashlightStateRef;
-    private final androidx.activity.result.ActivityResultLauncher<String> micPermLauncher =
-            registerForActivityResult(new androidx.activity.result.ActivityResultContracts.RequestPermission(), granted -> {
-                if (Boolean.TRUE.equals(granted)) {
-                    startIntercomRecording();
-                } else if (isAdded()) {
-                    toast("মাইক্রোফোন পারমিশন ছাড়া ইন্টারকম ভয়েস পাঠানো যাবে না।");
-                }
-            });
     private UnlockRequest pendingRequest = null;
     private boolean instantBlockEnabled = false;
     private boolean isUpdatingUi = false;
+    private boolean isFlashlightOn = false;
+    private boolean isGrayscaleOn = false;
 
     private SwitchMaterial switchInstantBlock, switchAntiUninstall;
     private SwitchMaterial switchGoogleSearchBlock, switchGuardSettingsHome, switchGuardPlayStoreHome;
@@ -90,6 +100,15 @@ public class HomeFragment extends Fragment {
     private DatabaseReference appApprovalsRef;
     private ValueEventListener appApprovalsListener;
     private String pendingAppKey = "", pendingAppPackage = "", pendingAppName = "";
+
+    private final ActivityResultLauncher<String> micPermLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (Boolean.TRUE.equals(granted)) {
+                    startIntercomRecording();
+                } else if (isAdded()) {
+                    toast("মাইক্রোফোন পারমিশন ছাড়া ইন্টারকম ভয়েস পাঠানো যাবে না।");
+                }
+            });
 
     public static HomeFragment newInstance(String deviceId, String deviceName) {
         HomeFragment f = new HomeFragment();
@@ -200,10 +219,10 @@ public class HomeFragment extends Fragment {
     }
 
     private void addSecurityControlsBanner() {
-        if (!isAdded() || cardInstantBlock == null || !(cardInstantBlock.getParent() instanceof android.widget.LinearLayout)) {
+        if (!isAdded() || cardInstantBlock == null || !(cardInstantBlock.getParent() instanceof LinearLayout)) {
             return;
         }
-        android.widget.LinearLayout parent = (android.widget.LinearLayout) cardInstantBlock.getParent();
+        LinearLayout parent = (LinearLayout) cardInstantBlock.getParent();
         int idx = parent.indexOfChild(cardInstantBlock);
         if (idx < 0) return;
 
@@ -212,26 +231,26 @@ public class HomeFragment extends Fragment {
         float d = getResources().getDisplayMetrics().density;
         cardSec.setRadius(16 * d);
         cardSec.setCardElevation(3 * d);
-        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = Math.round(10 * d);
         lp.bottomMargin = Math.round(6 * d);
         cardSec.setLayoutParams(lp);
 
-        android.widget.LinearLayout row = new android.widget.LinearLayout(requireContext());
-        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout row = new LinearLayout(requireContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Math.round(16 * d), Math.round(14 * d), Math.round(16 * d), Math.round(14 * d));
 
-        android.widget.LinearLayout textCol = new android.widget.LinearLayout(requireContext());
-        textCol.setOrientation(android.widget.LinearLayout.VERTICAL);
+        LinearLayout textCol = new LinearLayout(requireContext());
+        textCol.setOrientation(LinearLayout.VERTICAL);
 
         TextView tvT = new TextView(requireContext());
         tvT.setText("🛡️ Anti-Tamper & Security Controls");
         tvT.setTextColor(0xFFFFFFFF);
         tvT.setTextSize(15f);
-        tvT.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvT.setTypeface(null, Typeface.BOLD);
         textCol.addView(tvT);
 
         TextView tvS = new TextView(requireContext());
@@ -240,8 +259,8 @@ public class HomeFragment extends Fragment {
         tvS.setTextSize(12f);
         textCol.addView(tvS);
 
-        row.addView(textCol, new android.widget.LinearLayout.LayoutParams(
-                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(textCol, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         cardSec.addView(row);
         cardSec.setOnClickListener(v -> {
@@ -253,27 +272,24 @@ public class HomeFragment extends Fragment {
 
         parent.addView(cardSec, idx + 1);
 
-        // Quick Row for New Pro Features: Search History | Low-Data Snapshot | Activity Timeline
-        android.widget.LinearLayout proRow = new android.widget.LinearLayout(requireContext());
-        proRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout proRow = new LinearLayout(requireContext());
+        proRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = Math.round(8 * d);
         proRow.setLayoutParams(rlp);
 
         proRow.addView(makeProChip("🔍 Searches", 0xFF0F766E, () -> openActivity(SearchHistoryActivity.class, SearchHistoryActivity.EXTRA_DEVICE_ID), d, true));
         proRow.addView(makeProChip("📸 Snapshot", 0xFF7C3AED, () -> openActivity(SnapshotsActivity.class, SnapshotsActivity.EXTRA_DEVICE_ID), d, true));
         proRow.addView(makeProChip("🕒 Timeline", 0xFF2563EB, () -> openActivity(ActivityTimelineActivity.class, ActivityTimelineActivity.EXTRA_DEVICE_ID), d, false));
-
         parent.addView(proRow, idx + 2);
 
-        // New Pro Features: Deep Monitor | Intercom | Chores
-        android.widget.LinearLayout proRow2 = new android.widget.LinearLayout(requireContext());
-        proRow2.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        android.widget.LinearLayout.LayoutParams rlp2 = new android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout proRow2 = new LinearLayout(requireContext());
+        proRow2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp2 = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp2.bottomMargin = Math.round(8 * d);
         proRow2.setLayoutParams(rlp2);
 
@@ -282,12 +298,11 @@ public class HomeFragment extends Fragment {
         proRow2.addView(makeProChip("📋 Chores", 0xFF4F46E5, () -> openActivity(ChoreManagerActivity.class, DashboardActivity.EXTRA_DEVICE_ID), d, false));
         parent.addView(proRow2, idx + 3);
 
-        // Hardware Shortcuts: Flashlight | Grayscale | Lock Notice
-        android.widget.LinearLayout proRow3 = new android.widget.LinearLayout(requireContext());
-        proRow3.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        android.widget.LinearLayout.LayoutParams rlp3 = new android.widget.LinearLayout.LayoutParams(
-                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout proRow3 = new LinearLayout(requireContext());
+        proRow3.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp3 = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
         rlp3.bottomMargin = Math.round(8 * d);
         proRow3.setLayoutParams(rlp3);
 
@@ -302,16 +317,16 @@ public class HomeFragment extends Fragment {
         c.setCardBackgroundColor(color);
         c.setRadius(12 * d);
         c.setCardElevation(2 * d);
-        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
-                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         if (rightMargin) lp.rightMargin = Math.round(6 * d);
         c.setLayoutParams(lp);
         TextView tv = new TextView(requireContext());
         tv.setText(label);
         tv.setTextColor(0xFFFFFFFF);
         tv.setTextSize(12f);
-        tv.setTypeface(null, android.graphics.Typeface.BOLD);
-        tv.setGravity(android.view.Gravity.CENTER);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setGravity(Gravity.CENTER);
         tv.setPadding(Math.round(6 * d), Math.round(12 * d), Math.round(6 * d), Math.round(12 * d));
         c.addView(tv);
         c.setOnClickListener(v -> onClick.run());
@@ -427,7 +442,6 @@ public class HomeFragment extends Fragment {
                 if (!isAdded()) return;
                 isUpdatingUi = true;
 
-                // Live honest daily limit & bedtime summary
                 Object limObj = snapshot.child("dailyLimitMin").getValue();
                 int limitMin = limObj instanceof Number ? ((Number) limObj).intValue() : 0;
                 String sleepStart = snapshot.child("sleepStart").getValue(String.class);
@@ -498,6 +512,7 @@ public class HomeFragment extends Fragment {
             @Override public void onCancelled(@NonNull DatabaseError error) {}
         };
         firebaseHelper.listenToInstantBlock(deviceId, instantBlockListener);
+
         flashlightStateRef = FirebaseDatabase.getInstance().getReference("commands").child(deviceId).child("flashlight");
         flashlightStateListener = new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot s) {
@@ -687,42 +702,36 @@ public class HomeFragment extends Fragment {
         super.onDestroyView();
     }
 
-    private boolean isFlashlightOn = false;
-    private boolean isGrayscaleOn = false;
-
     private void toggleFlashlight() {
         isFlashlightOn = !isFlashlightOn;
-        firebaseHelper.sendFlashlightCommand(deviceId, isFlashlightOn, (ok, m) -> {
-            toast(isFlashlightOn ? "🔦 Flashlight Turned ON" : "🔦 Flashlight Turned OFF");
-        });
+        firebaseHelper.sendFlashlightCommand(deviceId, isFlashlightOn, (ok, m) ->
+                toast(isFlashlightOn ? "🔦 Flashlight Turned ON" : "🔦 Flashlight Turned OFF"));
     }
 
     private void toggleGrayscale() {
         isGrayscaleOn = !isGrayscaleOn;
-        firebaseHelper.sendGrayscaleCommand(deviceId, isGrayscaleOn, (ok, m) -> {
-            toast(isGrayscaleOn ? "🌙 Bedtime Grayscale ON" : "🌙 Bedtime Grayscale OFF");
-        });
+        firebaseHelper.sendGrayscaleCommand(deviceId, isGrayscaleOn, (ok, m) ->
+                toast(isGrayscaleOn ? "🌙 Bedtime Grayscale ON" : "🌙 Bedtime Grayscale OFF"));
     }
 
     private void showLockNoticeDialog() {
-        android.widget.EditText et = new android.widget.EditText(requireContext());
+        EditText et = new EditText(requireContext());
         et.setHint("ফোন হারিয়ে গেলে সহায়িকা বার্তা (যেমন: এই নম্বরে কল দিন)...");
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("📢 Lockscreen Custom Notice")
                 .setView(et)
                 .setPositiveButton("Set Notice", (d, w) -> {
                     String msg = et.getText().toString().trim();
                     firebaseHelper.sendLockscreenNotice(deviceId, msg, true, (ok, m) -> toast("Notice Displayed on Child Phone!"));
                 })
-                .setNeutralButton("Clear Notice", (d, w) -> {
-                    firebaseHelper.sendLockscreenNotice(deviceId, "", false, (ok, m) -> toast("Notice Cleared!"));
-                })
+                .setNeutralButton("Clear Notice", (d, w) ->
+                        firebaseHelper.sendLockscreenNotice(deviceId, "", false, (ok, m) -> toast("Notice Cleared!")))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
     private void showIntercomDialog() {
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("🎙️ Live Voice Intercom")
                 .setMessage("মাইক দিয়ে ৫ সেকেন্ডের লাইভ অডিও বার্তা পাঠান। শিশুর ফোনের স্পিকারে কল ছাড়াই সরাসরি বেজে উঠবে!")
                 .setPositiveButton("🎙️ Record & Send (5s)", (d, w) -> startIntercomRecording())
@@ -732,25 +741,25 @@ public class HomeFragment extends Fragment {
 
     private void startIntercomRecording() {
         if (!isAdded()) return;
-        if (ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.RECORD_AUDIO)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            micPermLauncher.launch(android.Manifest.permission.RECORD_AUDIO);
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            micPermLauncher.launch(Manifest.permission.RECORD_AUDIO);
             return;
         }
         toast("🎙️ কথা বলুন (রেকর্ড হচ্ছে)...");
-        final java.io.File file = new java.io.File(requireContext().getCacheDir(), "admin_intercom_" + System.currentTimeMillis() + ".3gp");
-        final android.media.MediaRecorder rec = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-                ? new android.media.MediaRecorder(requireContext())
-                : new android.media.MediaRecorder();
+        final File file = new File(requireContext().getCacheDir(), "admin_intercom_" + System.currentTimeMillis() + ".3gp");
+        final MediaRecorder rec = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? new MediaRecorder(requireContext())
+                : new MediaRecorder();
         try {
-            rec.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
-            rec.setOutputFormat(android.media.MediaRecorder.OutputFormat.THREE_GPP);
-            rec.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AMR_NB);
+            rec.setAudioSource(MediaRecorder.AudioSource.MIC);
+            rec.setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP);
+            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB);
             rec.setOutputFile(file.getAbsolutePath());
             rec.prepare();
             rec.start();
 
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 try {
                     rec.stop();
                 } catch (Exception ignored) {
@@ -759,15 +768,15 @@ public class HomeFragment extends Fragment {
                 }
                 try {
                     if (file.exists() && file.length() > 200) {
-                        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                        try (java.io.FileInputStream fis = new java.io.FileInputStream(file)) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        try (FileInputStream fis = new FileInputStream(file)) {
                             byte[] buf = new byte[4096];
                             int n;
                             while ((n = fis.read(buf)) != -1) {
                                 baos.write(buf, 0, n);
                             }
                         }
-                        String b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
+                        String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
                         firebaseHelper.sendIntercomVoice(deviceId, b64, 5, (ok, msg) -> {
                             if (isAdded()) toast("📢 শিশুর স্পিকারে ভয়েস মেসেজ বেজে উঠেছে!");
                         });
@@ -784,5 +793,4 @@ public class HomeFragment extends Fragment {
             toast("রেকর্ড শুরু করা যায়নি: " + e.getMessage());
         }
     }
-
 }
