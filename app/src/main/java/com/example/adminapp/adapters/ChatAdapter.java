@@ -52,6 +52,7 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final LruCache<String, Bitmap> bitmapCache = new LruCache<>(30);
 
     private MediaPlayer activePlayer;
+    private File activeVoiceFile;
     private MaterialButton activeVoiceBtn;
     private String activeVoiceKey = "";
 
@@ -74,6 +75,10 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             activeVoiceBtn = null;
         }
         activeVoiceKey = "";
+        if (activeVoiceFile != null) {
+            try { if (activeVoiceFile.exists()) activeVoiceFile.delete(); } catch (Exception ignored) {}
+            activeVoiceFile = null;
+        }
     }
 
     @Override
@@ -203,7 +208,8 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         SHARED_DECODE_EXECUTOR.execute(() -> {
             try {
                 byte[] audioBytes = Base64.decode(msg.getMediaData(), Base64.DEFAULT);
-                File tempFile = new File(ctx.getCacheDir(), "voice_" + msg.getTimestamp() + ".ogg");
+                File tempFile = new File(ctx.getCacheDir(), "voice_" + System.currentTimeMillis() + ".ogg");
+                activeVoiceFile = tempFile;
                 try (FileOutputStream fos = new FileOutputStream(tempFile)) {
                     fos.write(audioBytes);
                 }
