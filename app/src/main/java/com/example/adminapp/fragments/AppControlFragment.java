@@ -121,6 +121,33 @@ public class AppControlFragment extends Fragment {
         cbStudy.setChecked(app.isStudyApp());
         container.addView(cbStudy);
 
+        TextView lblSched = new TextView(requireContext());
+        lblSched.setText("⏰ App Schedule Window (HH:mm - HH:mm):");
+        lblSched.setPadding(0, 16, 0, 4);
+        container.addView(lblSched);
+
+        EditText etSched = new EditText(requireContext());
+        etSched.setHint("e.g. 17:00-18:00 (Blank = Anytime)");
+        container.addView(etSched);
+
+        final boolean[] schedLoaded = {false};
+        com.google.firebase.database.DatabaseReference schedRef =
+                com.google.firebase.database.FirebaseDatabase.getInstance().getReference("settings")
+                        .child(deviceId).child("appSchedules")
+                        .child(FirebaseHelper.sanitizePackageKey(app.getPackageName()));
+        schedRef.addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+            @Override public void onDataChange(@NonNull com.google.firebase.database.DataSnapshot s) {
+                schedLoaded[0] = true;
+                if (!isAdded()) return;
+                String st = s.child("start").getValue(String.class);
+                String en = s.child("end").getValue(String.class);
+                if (!TextUtils.isEmpty(st) && !TextUtils.isEmpty(en) && TextUtils.isEmpty(etSched.getText())) {
+                    etSched.setText(st + "-" + en);
+                }
+            }
+            @Override public void onCancelled(@NonNull com.google.firebase.database.DatabaseError e) {}
+        });
+
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(getString(R.string.dialog_app_options_title, app.getAppName()))
                 .setView(container)
@@ -132,6 +159,20 @@ public class AppControlFragment extends Fragment {
                     }
                     app.setDailyLimitMin(Math.max(0, mins));
                     app.setStudyApp(cbStudy.isChecked());
+                    String schedStr = etSched.getText().toString().trim();
+                    if (TextUtils.isEmpty(schedStr)) {
+                        if (schedLoaded[0]) schedRef.removeValue();
+                    } else if (schedStr.contains("-")) {
+                        String[] parts = schedStr.split("-");
+                        if (parts.length == 2) {
+                            java.util.Map<String, Object> map = new java.util.HashMap<>();
+                            map.put("pkg", app.getPackageName());
+                            map.put("start", parts[0].trim());
+                            map.put("end", parts[1].trim());
+                            map.put("days", "ALL");
+                            schedRef.setValue(map);
+                        }
+                    }
                     adapter.notifyItemChanged(position);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
