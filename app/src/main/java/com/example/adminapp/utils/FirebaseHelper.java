@@ -132,6 +132,45 @@ public class FirebaseHelper {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
+    public void cleanupUnlinkedDevice(String code, String deviceId) {
+        String uid = getCurrentUid();
+        if (!TextUtils.isEmpty(code)) {
+            rootRef.child("linkCodes").child(code).removeValue();
+            rootRef.child("link_codes").child(code).removeValue();
+        }
+        if (!TextUtils.isEmpty(deviceId)) {
+            rootRef.child("devices").child(deviceId).child("linked")
+                    .addListenerForSingleValueEvent(new ValueEventListener() {
+                        @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+                            if (!Boolean.TRUE.equals(snapshot.getValue(Boolean.class))) {
+                                rootRef.child("devices").child(deviceId).removeValue();
+                                if (!TextUtils.isEmpty(uid)) {
+                                    rootRef.child("users").child(uid).child("children").child(deviceId).removeValue();
+                                }
+                            }
+                        }
+                        @Override public void onCancelled(@NonNull DatabaseError error) {}
+                    });
+        }
+    }
+
+    public void fetchDeviceName(String deviceId, SimpleCallback callback) {
+        if (TextUtils.isEmpty(deviceId)) {
+            callback.onComplete(false, "Child Device");
+            return;
+        }
+        rootRef.child("devices").child(deviceId).child("deviceName")
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+                        String name = snapshot.getValue(String.class);
+                        callback.onComplete(true, !TextUtils.isEmpty(name) ? name : "Child Device");
+                    }
+                    @Override public void onCancelled(@NonNull DatabaseError error) {
+                        callback.onComplete(false, "Child Device");
+                    }
+                });
+    }
+
     public void listenForDeviceLinked(String deviceId, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("linked").addValueEventListener(listener);
     }
@@ -269,16 +308,24 @@ public class FirebaseHelper {
     }
 
     public void fetchSettings(String deviceId, SettingsCallback callback) {
+        if (TextUtils.isEmpty(deviceId)) {
+            callback.onLoaded(0, "", "", "1234");
+            return;
+        }
         rootRef.child("settings").child(deviceId).addListenerForSingleValueEvent(new ValueEventListener() {
             @Override public void onDataChange(@NonNull DataSnapshot s) {
                 Integer limit = s.child("dailyLimitMin").getValue(Integer.class);
                 String start = s.child("sleepStart").getValue(String.class);
                 String end = s.child("sleepEnd").getValue(String.class);
                 String pin = s.child("pin").getValue(String.class);
-                callback.onLoaded(limit != null ? limit : 120, start != null ? start : "22:00",
-                        end != null ? end : "07:00", pin != null ? pin : "1234");
+                callback.onLoaded(limit != null ? limit : 0,
+                        start != null ? start : "",
+                        end != null ? end : "",
+                        !TextUtils.isEmpty(pin) ? pin : "1234");
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) { callback.onLoaded(120, "22:00", "07:00", "1234"); }
+            @Override public void onCancelled(@NonNull DatabaseError error) {
+                callback.onLoaded(0, "", "", "1234");
+            }
         });
     }
 
@@ -296,15 +343,20 @@ public class FirebaseHelper {
                     if (r != null) schedules.add(r);
                 }
                 DataSnapshot t = s.child("antiTamper");
-                boolean gs = Boolean.TRUE.equals(t.child("guardSettings").getValue(Boolean.class));
-                boolean gp = Boolean.TRUE.equals(t.child("guardPlayStore").getValue(Boolean.class));
-                boolean al = Boolean.TRUE.equals(t.child("autoLockNewApps").getValue(Boolean.class));
+                Boolean gsObj = t.child("guardSettings").getValue(Boolean.class);
+                Boolean gpObj = t.child("guardPlayStore").getValue(Boolean.class);
+                Boolean alObj = t.child("autoLockNewApps").getValue(Boolean.class);
                 Boolean bnObj = t.child("blockNetworkToggles").getValue(Boolean.class);
                 Boolean bpObj = t.child("blockPowerMenu").getValue(Boolean.class);
-                callback.onLoaded(schedules, gs, gp, al, bnObj == null || bnObj, bpObj == null || bpObj);
+                callback.onLoaded(schedules,
+                        gsObj == null || gsObj,
+                        Boolean.TRUE.equals(gpObj),
+                        Boolean.TRUE.equals(alObj),
+                        bnObj == null || bnObj,
+                        bpObj == null || bpObj);
             }
             @Override public void onCancelled(@NonNull DatabaseError error) {
-                callback.onLoaded(new ArrayList<>(), false, false, false, true, true);
+                callback.onLoaded(new ArrayList<>(), true, false, false, true, true);
             }
         });
     }
@@ -453,6 +505,10 @@ public class FirebaseHelper {
     }
 
     public void respondToTimeRequest(String deviceId, String requestId, boolean approve, SimpleCallback callback) {
+        if (TextUtils.isEmpty(deviceId) || TextUtils.isEmpty(requestId)) {
+            callback.onComplete(false, "Invalid request");
+            return;
+        }
         rootRef.child("requests").child(deviceId).child(requestId).child("status")
                 .setValue(approve ? "APPROVED" : "REJECTED")
                 .addOnSuccessListener(u -> callback.onComplete(true, null))
