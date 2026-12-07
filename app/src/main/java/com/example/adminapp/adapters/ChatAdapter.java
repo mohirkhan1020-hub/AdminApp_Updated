@@ -209,13 +209,16 @@ public class ChatAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             try {
                 byte[] audioBytes = Base64.decode(msg.getMediaData(), Base64.DEFAULT);
                 File tempFile = new File(ctx.getCacheDir(), "voice_" + System.currentTimeMillis() + ".ogg");
-                activeVoiceFile = tempFile;
                 try (FileOutputStream fos = new FileOutputStream(tempFile)) {
                     fos.write(audioBytes);
                 }
 
                 mainHandler.post(() -> {
-                    if (!voiceKey.equals(activeVoiceKey)) return;
+                    if (!voiceKey.equals(activeVoiceKey)) {
+                        try { if (tempFile.exists()) tempFile.delete(); } catch (Exception ignored) {}
+                        return;
+                    }
+                    activeVoiceFile = tempFile;
                     try {
                         activePlayer = new MediaPlayer();
                         activePlayer.setDataSource(tempFile.getAbsolutePath());
