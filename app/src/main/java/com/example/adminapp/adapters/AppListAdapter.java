@@ -26,13 +26,22 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.AppVH> {
         void onAppClick(AppInfo app, int position);
     }
 
+    public interface OnBlockToggleListener {
+        void onBlockToggled(AppInfo app, boolean isBlocked);
+    }
+
     private final List<AppInfo> allApps = new ArrayList<>();
     private final List<AppInfo> filteredApps = new ArrayList<>();
     private String currentQuery = "";
     private OnAppOptionsClickListener optionsListener;
+    private OnBlockToggleListener toggleListener;
 
     public void setOnAppOptionsClickListener(OnAppOptionsClickListener listener) {
         this.optionsListener = listener;
+    }
+
+    public void setOnBlockToggleListener(OnBlockToggleListener listener) {
+        this.toggleListener = listener;
     }
 
     public void setApps(List<AppInfo> apps) {
@@ -75,7 +84,6 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.AppVH> {
         holder.tvAppName.setText(name);
         holder.tvPackageName.setText(app.getPackageName());
 
-        // Per-App Limit ও Study Reward মেটা টেক্সট
         StringBuilder meta = new StringBuilder();
         if (app.getDailyLimitMin() > 0) {
             meta.append("⏱ ").append(app.getDailyLimitMin()).append(" min/day");
@@ -98,6 +106,9 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.AppVH> {
         holder.switchBlock.setOnCheckedChangeListener((buttonView, isChecked) -> {
             app.setBlocked(isChecked);
             applyCardHighlight(holder.cardAppItem, ctx, isChecked);
+            if (toggleListener != null) {
+                toggleListener.onBlockToggled(app, isChecked);
+            }
         });
 
         holder.cardAppItem.setOnClickListener(v -> {
