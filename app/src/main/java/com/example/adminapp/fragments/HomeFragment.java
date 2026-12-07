@@ -537,3 +537,655 @@ public class HomeFragment extends Fragment {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
+  private void setupAllControlSwitches(View view) {
+        switchInstantBlock = view.findViewById(R.id.switchInstantBlock);
+        switchAntiUninstall = view.findViewById(R.id.switchAntiUninstall);
+        switchGoogleSearchBlock = view.findViewById(R.id.switchGoogleSearchBlock);
+        switchGuardSettingsHome = view.findViewById(R.id.switchGuardSettingsHome);
+        switchGuardPlayStoreHome = view.findViewById(R.id.switchGuardPlayStoreHome);
+        switchAutoLockNewHome = view.findViewById(R.id.switchAutoLockNewHome);
+        switchAdultWebHome = view.findViewById(R.id.switchAdultWebHome);
+        switchBlockUnknownCallsHome = view.findViewById(R.id.switchBlockUnknownCallsHome);
+        switchMonitorAllNotifsHome = view.findViewById(R.id.switchMonitorAllNotifsHome);
+
+        if (switchInstantBlock != null) {
+            switchInstantBlock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.sendInstantBlock(deviceId, checked, (ok, msg) -> {
+                    if (isAdded()) toast(checked ? "Device Instant Blocked!" : "Instant Block Lifted");
+                });
+            });
+        }
+        if (cardInstantBlock != null) {
+            cardInstantBlock.setOnClickListener(v -> {
+                if (switchInstantBlock != null) switchInstantBlock.setChecked(!instantBlockEnabled);
+            });
+        }
+
+        if (switchAntiUninstall != null) {
+            switchAntiUninstall.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "preventUninstall", checked, null);
+                toast(checked ? "Anti-Delete Protection ON" : "Anti-Delete Protection OFF");
+            });
+        }
+        if (switchGoogleSearchBlock != null) {
+            switchGoogleSearchBlock.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                googleSearchBlocked = checked;
+                updateSecurityTileTexts();
+                firebaseHelper.sendGoogleSearchBlock(deviceId, checked, null);
+                toast(checked ? "Google Search Blocked" : "Google Search Allowed");
+            });
+        }
+        if (switchGuardSettingsHome != null) {
+            switchGuardSettingsHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "guardSettings", checked, null);
+                toast(checked ? "Settings Guard ON" : "Settings Guard OFF");
+            });
+        }
+        if (switchGuardPlayStoreHome != null) {
+            switchGuardPlayStoreHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "guardPlayStore", checked, null);
+                toast(checked ? "Play Store Locked" : "Play Store Unlocked");
+            });
+        }
+        if (switchAutoLockNewHome != null) {
+            switchAutoLockNewHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setShieldFlag(deviceId, "autoLockNewApps", checked, null);
+                toast(checked ? "Auto-Lock New Apps ON" : "Auto-Lock New Apps OFF");
+            });
+        }
+        if (switchAdultWebHome != null) {
+            switchAdultWebHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setSettingPathBoolean(deviceId, "webSafety/blockAdultSites", checked, null);
+                toast(checked ? "Adult Web Filter ON" : "Adult Web Filter OFF");
+            });
+        }
+        if (switchBlockUnknownCallsHome != null) {
+            switchBlockUnknownCallsHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setSettingPathBoolean(deviceId, "blockUnknownCalls", checked, null);
+                toast(checked ? "Unknown Caller Block ON" : "Unknown Caller Block OFF");
+            });
+        }
+        if (switchMonitorAllNotifsHome != null) {
+            switchMonitorAllNotifsHome.setOnCheckedChangeListener((btn, checked) -> {
+                if (isUpdatingUi) return;
+                firebaseHelper.setSettingPathBoolean(deviceId, "monitorAllNotifications", checked, null);
+                toast(checked ? "All Notifications Monitor ON" : "All Notifications Monitor OFF");
+            });
+        }
+
+        allSettingsListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!isAdded()) return;
+                isUpdatingUi = true;
+
+                Object limObj = snapshot.child("dailyLimitMin").getValue();
+                int limitMin = limObj instanceof Number ? ((Number) limObj).intValue() : 0;
+                String sleepStart = snapshot.child("sleepStart").getValue(String.class);
+                String sleepEnd = snapshot.child("sleepEnd").getValue(String.class);
+                String limitPart = limitMin > 0 ? (limitMin + "m") : "Unlimited";
+                String sleepPart = (!TextUtils.isEmpty(sleepStart) && !TextUtils.isEmpty(sleepEnd))
+                        ? (sleepStart + "-" + sleepEnd) : "No Bedtime";
+                tvCurrentLimitSummary.setText("Limit: " + limitPart + " • " + sleepPart);
+
+                DataSnapshot t = snapshot.child("antiTamper");
+                Boolean pu = t.child("preventUninstall").getValue(Boolean.class);
+                Boolean gs = t.child("guardSettings").getValue(Boolean.class);
+                Boolean gp = t.child("guardPlayStore").getValue(Boolean.class);
+                Boolean al = t.child("autoLockNewApps").getValue(Boolean.class);
+                Boolean bn = t.child("blockNetworkToggles").getValue(Boolean.class);
+                Boolean bp = t.child("blockPowerMenu").getValue(Boolean.class);
+
+                Boolean googleBlk = snapshot.child("blockGoogleSearch").getValue(Boolean.class);
+                Boolean remWifi = snapshot.child("remoteWifiEnabled").getValue(Boolean.class);
+                Boolean adultBlk = snapshot.child("webSafety").child("blockAdultSites").getValue(Boolean.class);
+                Boolean unkCall = snapshot.child("blockUnknownCalls").getValue(Boolean.class);
+                Boolean monNotif = snapshot.child("monitorAllNotifications").getValue(Boolean.class);
+                Boolean grayBlk = snapshot.child("bedtimeGrayscale").getValue(Boolean.class);
+                isGrayscaleOn = Boolean.TRUE.equals(grayBlk);
+
+                networkTogglesBlocked = (bn == null || bn);
+                powerMenuBlocked = (bp == null || bp);
+                googleSearchBlocked = Boolean.TRUE.equals(googleBlk);
+                if (remWifi != null) remoteWifiEnabled = remWifi;
+                updateSecurityTileTexts();
+
+                if (switchAntiUninstall != null) switchAntiUninstall.setChecked(pu == null || pu);
+                if (switchGoogleSearchBlock != null) switchGoogleSearchBlock.setChecked(googleSearchBlocked);
+                if (switchGuardSettingsHome != null) switchGuardSettingsHome.setChecked(gs == null || gs);
+                if (switchGuardPlayStoreHome != null) switchGuardPlayStoreHome.setChecked(Boolean.TRUE.equals(gp));
+                if (switchAutoLockNewHome != null) switchAutoLockNewHome.setChecked(Boolean.TRUE.equals(al));
+                if (switchAdultWebHome != null) switchAdultWebHome.setChecked(adultBlk == null || adultBlk);
+                if (switchBlockUnknownCallsHome != null) switchBlockUnknownCallsHome.setChecked(Boolean.TRUE.equals(unkCall));
+                if (switchMonitorAllNotifsHome != null) switchMonitorAllNotifsHome.setChecked(monNotif == null || monNotif);
+                isUpdatingUi = false;
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        firebaseHelper.listenToAllDeviceSettings(deviceId, allSettingsListener);
+    }
+
+    private void toast(String msg) {
+        if (isAdded()) Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+    }
+
+    private void openActivity(Class<?> cls, String extraKey) {
+        if (!isAdded() || getContext() == null) return;
+        Intent intent = new Intent(requireContext(), cls);
+        intent.putExtra(extraKey, deviceId);
+        startActivity(intent);
+    }
+
+    private void listenToInstantBlock() {
+        instantBlockListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!isAdded()) return;
+                instantBlockEnabled = Boolean.TRUE.equals(snapshot.getValue(Boolean.class));
+                isUpdatingUi = true;
+                if (switchInstantBlock != null) switchInstantBlock.setChecked(instantBlockEnabled);
+                isUpdatingUi = false;
+                if (tvInstantBlockStatus != null && cardInstantBlock != null) {
+                    if (instantBlockEnabled) {
+                        tvInstantBlockStatus.setText("🔒 INSTANT BLOCK ACTIVE (All Apps Frozen)");
+                        cardInstantBlock.setCardBackgroundColor(0xFFFEE2E2);
+                    } else {
+                        tvInstantBlockStatus.setText("⚡ Instant Block All Apps (Freeze Phone)");
+                        cardInstantBlock.setCardBackgroundColor(0xFFFFFFFF);
+                    }
+                }
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        firebaseHelper.listenToInstantBlock(deviceId, instantBlockListener);
+
+        flashlightStateRef = FirebaseDatabase.getInstance().getReference("commands").child(deviceId).child("flashlight");
+        flashlightStateListener = new ValueEventListener() {
+            @Override public void onDataChange(@NonNull DataSnapshot s) {
+                if (isAdded()) isFlashlightOn = Boolean.TRUE.equals(s.getValue(Boolean.class));
+            }
+            @Override public void onCancelled(@NonNull DatabaseError e) {}
+        };
+        flashlightStateRef.addValueEventListener(flashlightStateListener);
+    }
+
+    private void listenForPendingAppApprovals() {
+        if (TextUtils.isEmpty(deviceId)) return;
+        appApprovalsRef = FirebaseDatabase.getInstance().getReference("requests")
+                .child(deviceId).child("appApprovals");
+        appApprovalsListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!isAdded()) return;
+                String foundKey = "", foundPkg = "", foundName = "";
+                for (DataSnapshot c : snapshot.getChildren()) {
+                    String status = c.child("status").getValue(String.class);
+                    if ("PENDING".equals(status) && c.getKey() != null) {
+                        foundKey = c.getKey();
+                        foundPkg = c.child("packageName").getValue(String.class);
+                        foundName = c.child("appName").getValue(String.class);
+                        break;
+                    }
+                }
+                pendingAppKey = foundKey;
+                pendingAppPackage = foundPkg != null ? foundPkg : "";
+                pendingAppName = foundName != null ? foundName : pendingAppPackage;
+                if (cardAppApproval != null && tvAppApprovalTitle != null) {
+                    if (!TextUtils.isEmpty(pendingAppKey)) {
+                        cardAppApproval.setVisibility(View.VISIBLE);
+                        tvAppApprovalTitle.setText("New App Installed: " + pendingAppName);
+                    } else {
+                        cardAppApproval.setVisibility(View.GONE);
+                    }
+                }
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        appApprovalsRef.addValueEventListener(appApprovalsListener);
+    }
+
+    private void handleAppApproval(boolean allow) {
+        if (TextUtils.isEmpty(pendingAppKey)) return;
+        final String key = pendingAppKey;
+        final String targetPkg = pendingAppPackage, targetName = pendingAppName;
+        DatabaseReference blockedRef = FirebaseDatabase.getInstance().getReference("settings")
+                .child(deviceId).child("blockedApps");
+        if (allow) {
+            appApprovalsRef.child(key).child("status").setValue("APPROVED");
+            blockedRef.addListenerForSingleValueEvent(new ValueEventListener() {
+                @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    Set<String> set = FirebaseHelper.parseStringSet(snapshot);
+                    set.remove(targetPkg);
+                    blockedRef.setValue(new ArrayList<>(set));
+                }
+                @Override public void onCancelled(@NonNull DatabaseError error) {}
+            });
+            toast(targetName + " allowed!");
+        } else {
+            appApprovalsRef.child(key).child("status").setValue("REJECTED");
+            blockedRef.addListenerForSingleValueEvent(new ValueEventListener() {
+                @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+                    Set<String> set = FirebaseHelper.parseStringSet(snapshot);
+                    if (!TextUtils.isEmpty(targetPkg)) {
+                        set.add(targetPkg);
+                        blockedRef.setValue(new ArrayList<>(set));
+                    }
+                }
+                @Override public void onCancelled(@NonNull DatabaseError error) {}
+            });
+            toast(targetName + " blocked!");
+        }
+    }
+
+    private void handlePendingRequest(boolean approve) {
+        if (pendingRequest == null) return;
+        firebaseHelper.respondToTimeRequest(deviceId, pendingRequest.getRequestId(), approve, (ok, msg) -> {
+            if (isAdded() && ok) toast(getString(approve ? R.string.msg_request_approved : R.string.msg_request_rejected));
+        });
+    }
+
+    private void listenForPendingRequests() {
+        requestListener = new ValueEventListener() {
+            @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!isAdded()) return;
+                UnlockRequest found = null;
+                for (DataSnapshot c : snapshot.getChildren()) {
+                    if ("appApprovals".equals(c.getKey())) continue;
+                    UnlockRequest r = c.getValue(UnlockRequest.class);
+                    if (r != null && "PENDING".equals(r.getStatus())) {
+                        r.setRequestId(c.getKey());
+                        found = r;
+                    }
+                }
+                pendingRequest = found;
+                if (cardTimeRequest != null && tvRequestTitle != null) {
+                    if (found != null) {
+                        cardTimeRequest.setVisibility(View.VISIBLE);
+                        tvRequestTitle.setText(getString(R.string.request_pending_title, found.getAppName()));
+                    } else {
+                        cardTimeRequest.setVisibility(View.GONE);
+                    }
+                }
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        firebaseHelper.listenToTimeRequests(deviceId, requestListener);
+    }
+
+    private void loadSummaryAndStatus() {
+        deviceListener = new ValueEventListener() {
+            @Override public void onDataChange(@NonNull DataSnapshot snapshot) {
+                if (!isAdded()) return;
+                String name = snapshot.child("deviceName").getValue(String.class);
+                if (name != null) {
+                    deviceName = name;
+                    tvChildNameHeader.setText(name);
+                }
+                Boolean onlinePresence = snapshot.child("online").getValue(Boolean.class);
+                Long lastSeen = snapshot.child("lastSeen").getValue(Long.class);
+                long age = lastSeen != null ? (System.currentTimeMillis() - lastSeen) : Long.MAX_VALUE;
+                boolean online = (Boolean.TRUE.equals(onlinePresence) && (lastSeen == null || age < 30 * 60 * 1000L))
+                        || (lastSeen != null && age < 6 * 60 * 1000L);
+
+                tvChildStatusBadge.setText(online ? "● Online" : "○ Offline");
+                tvChildStatusBadge.setBackgroundResource(online ? R.drawable.bg_badge_online : R.drawable.bg_badge_offline);
+                tvChildStatusBadge.setTextColor(ContextCompat.getColor(
+                        requireContext(), online ? R.color.colorAccent : R.color.colorOfflineGray));
+
+                DataSnapshot tel = snapshot.child("telemetry");
+                if (tel.exists()) {
+                    Object batObj = tel.child("battery").getValue();
+                    int bat = batObj instanceof Number ? ((Number) batObj).intValue() : -1;
+                    boolean charging = Boolean.TRUE.equals(tel.child("charging").getValue(Boolean.class));
+                    String net = tel.child("network").getValue(String.class);
+                    if (bat >= 0) {
+                        CharSequence seenRel = lastSeen != null && lastSeen > 0
+                                ? DateUtils.getRelativeTimeSpanString(lastSeen, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                                : "Just now";
+                        tvTelemetryStatus.setText("🔋 " + bat + "%" + (charging ? "⚡" : "")
+                                + " • " + (net != null ? net : "Online") + " • " + seenRel);
+                    }
+                }
+
+                String todayKey = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+                long totalMins = 0L;
+                for (DataSnapshot u : snapshot.child("usage").child(todayKey).getChildren()) {
+                    Object val = u.getValue();
+                    if (val instanceof Number) totalMins += ((Number) val).longValue();
+                }
+                tvTodayScreenTime.setText(String.format(Locale.getDefault(), "%dh %02dm", totalMins / 60, totalMins % 60));
+
+                DataSnapshot locSnap = snapshot.child("location");
+                if (locSnap.exists()) {
+                    Object latObj = locSnap.child("lat").getValue(), lngObj = locSnap.child("lng").getValue();
+                    if (latObj instanceof Number && lngObj instanceof Number) {
+                        tvLiveLocPreview.setText(String.format(Locale.US, "GPS: %.4f, %.4f • Tap for map",
+                                ((Number) latObj).doubleValue(), ((Number) lngObj).doubleValue()));
+                    }
+                }
+            }
+            @Override public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        firebaseHelper.listenToDevice(deviceId, deviceListener);
+    }
+
+    private void confirmRemoteLock() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.confirm_lock_title)
+                .setMessage(getString(R.string.confirm_lock_msg, deviceName))
+                .setPositiveButton(android.R.string.ok, (d, w) ->
+                        firebaseHelper.sendRemoteLock(deviceId, (ok, msg) -> {
+                            if (isAdded()) toast(ok ? getString(R.string.msg_lock_sent) : msg);
+                        }))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void stopSosAudioPlayer() {
+        if (sosAudioPlayer != null) {
+            try {
+                if (sosAudioPlayer.isPlaying()) sosAudioPlayer.stop();
+                sosAudioPlayer.release();
+            } catch (Exception ignored) {}
+            sosAudioPlayer = null;
+        }
+        if (sosAudioTempFile != null && sosAudioTempFile.exists()) {
+            try { sosAudioTempFile.delete(); } catch (Exception ignored) {}
+            sosAudioTempFile = null;
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        stopSosAudioPlayer();
+        if (deviceListener != null) { firebaseHelper.removeDeviceListener(deviceId, deviceListener); deviceListener = null; }
+        if (requestListener != null) { firebaseHelper.removeTimeRequestsListener(deviceId, requestListener); requestListener = null; }
+        if (instantBlockListener != null) { firebaseHelper.removeInstantBlockListener(deviceId, instantBlockListener); instantBlockListener = null; }
+        if (allSettingsListener != null) { firebaseHelper.removeAllDeviceSettingsListener(deviceId, allSettingsListener); allSettingsListener = null; }
+        if (appApprovalsRef != null && appApprovalsListener != null) { appApprovalsRef.removeEventListener(appApprovalsListener); appApprovalsListener = null; }
+        if (flashlightStateRef != null && flashlightStateListener != null) { flashlightStateRef.removeEventListener(flashlightStateListener); flashlightStateListener = null; }
+        super.onDestroyView();
+    }
+
+    private void toggleFlashlight() {
+        isFlashlightOn = !isFlashlightOn;
+        firebaseHelper.sendFlashlightCommand(deviceId, isFlashlightOn, (ok, m) ->
+                toast(isFlashlightOn ? "🔦 Flashlight Turned ON" : "🔦 Flashlight Turned OFF"));
+    }
+
+    private void toggleGrayscale() {
+        isGrayscaleOn = !isGrayscaleOn;
+        firebaseHelper.sendGrayscaleCommand(deviceId, isGrayscaleOn, (ok, m) ->
+                toast(isGrayscaleOn ? "🌙 Bedtime Grayscale ON" : "🌙 Bedtime Grayscale OFF"));
+    }
+
+    private void showLockNoticeDialog() {
+        EditText et = new EditText(requireContext());
+        et.setHint("ফোন হারিয়ে গেলে সহায়িকা বার্তা (যেমন: এই নম্বরে কল দিন)...");
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("📢 Lockscreen Custom Notice")
+                .setView(et)
+                .setPositiveButton("Set Notice", (d, w) -> {
+                    String msg = et.getText().toString().trim();
+                    firebaseHelper.sendLockscreenNotice(deviceId, msg, true, (ok, m) -> toast("Notice Displayed on Child Phone!"));
+                })
+                .setNeutralButton("Clear Notice", (d, w) ->
+                        firebaseHelper.sendLockscreenNotice(deviceId, "", false, (ok, m) -> toast("Notice Cleared!")))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showIntercomDialog() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("🎙️ Live Voice Intercom")
+                .setMessage("মাইক দিয়ে ৫ সেকেন্ডের লাইভ অডিও বার্তা পাঠান। শিশুর ফোনের স্পিকারে কল ছাড়াই সরাসরি বেজে উঠবে!")
+                .setPositiveButton("🎙️ Record & Send (5s)", (d, w) -> startIntercomRecording())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void startIntercomRecording() {
+        if (!isAdded()) return;
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            micPermLauncher.launch(Manifest.permission.RECORD_AUDIO);
+            return;
+        }
+        toast("🎙️ কথা বলুন (রেকর্ড হচ্ছে)...");
+        final File file = new File(requireContext().getCacheDir(), "admin_intercom_" + System.currentTimeMillis() + ".3gp");
+        final MediaRecorder rec = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? new MediaRecorder(requireContext())
+                : new MediaRecorder();
+        try {
+            rec.setAudioSource(MediaRecorder.AudioSource.MIC);
+            rec.setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP);
+            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB);
+            rec.setOutputFile(file.getAbsolutePath());
+            rec.prepare();
+            rec.start();
+
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                try {
+                    rec.stop();
+                } catch (Exception ignored) {
+                } finally {
+                    try { rec.release(); } catch (Exception ignored) {}
+                }
+                try {
+                    if (file.exists() && file.length() > 200) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        try (FileInputStream fis = new FileInputStream(file)) {
+                            byte[] buf = new byte[4096];
+                            int n;
+                            while ((n = fis.read(buf)) != -1) {
+                                baos.write(buf, 0, n);
+                            }
+                        }
+                        String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                        firebaseHelper.sendIntercomVoice(deviceId, b64, 5, (ok, msg) -> {
+                            if (isAdded()) toast("📢 শিশুর স্পিকারে ভয়েস মেসেজ বেজে উঠেছে!");
+                        });
+                    }
+                } catch (Exception e) {
+                    if (isAdded()) toast("ভয়েস পাঠানো যায়নি: " + e.getMessage());
+                } finally {
+                    try { if (file.exists()) file.delete(); } catch (Exception ignored) {}
+                }
+            }, 5000L);
+        } catch (Exception e) {
+            try { rec.release(); } catch (Exception ignored) {}
+            try { if (file.exists()) file.delete(); } catch (Exception ignored) {}
+            toast("রেকর্ড শুরু করা যায়নি: " + e.getMessage());
+        }
+    }
+
+    private void showSosAudioDialog() {
+        if (!isAdded()) return;
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(Math.round(16 * d), Math.round(8 * d), Math.round(16 * d), Math.round(8 * d));
+
+        ProgressBar pb = new ProgressBar(requireContext());
+        container.addView(pb);
+
+        ScrollView scroll = new ScrollView(requireContext());
+        LinearLayout list = new LinearLayout(requireContext());
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        container.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.round(320 * d)));
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("🆘 SOS Recorded Audio Clips")
+                .setView(container)
+                .setPositiveButton("Close", null)
+                .setOnDismissListener(dialog -> stopSosAudioPlayer())
+                .show();
+
+        FirebaseDatabase.getInstance().getReference("devices").child(deviceId).child("sosAudio")
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot snapshot) {
+                        if (!isAdded()) return;
+                        pb.setVisibility(View.GONE);
+                        class Clip {
+                            String date, key, b64;
+                            long ts;
+                            int dur;
+                        }
+                        List<Clip> clips = new ArrayList<>();
+                        for (DataSnapshot dateSnap : snapshot.getChildren()) {
+                            for (DataSnapshot item : dateSnap.getChildren()) {
+                                String data = item.child("data").getValue(String.class);
+                                if (TextUtils.isEmpty(data)) continue;
+                                Clip c = new Clip();
+                                c.date = dateSnap.getKey();
+                                c.key = item.getKey();
+                                c.b64 = data;
+                                Long t = item.child("timestamp").getValue(Long.class);
+                                Integer du = item.child("durationSec").getValue(Integer.class);
+                                c.ts = t != null ? t : 0L;
+                                c.dur = du != null ? du : 10;
+                                clips.add(c);
+                            }
+                        }
+                        Collections.sort(clips, (a, b) -> Long.compare(b.ts, a.ts));
+                        if (clips.isEmpty()) {
+                            TextView empty = new TextView(requireContext());
+                            empty.setText("কোনো SOS অডিও রেকর্ডিং পাওয়া যায়নি।");
+                            empty.setGravity(Gravity.CENTER);
+                            empty.setPadding(0, Math.round(24 * d), 0, Math.round(24 * d));
+                            list.addView(empty);
+                            return;
+                        }
+                        SimpleDateFormat fmt = new SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault());
+                        for (Clip c : clips) {
+                            LinearLayout row = new LinearLayout(requireContext());
+                            row.setOrientation(LinearLayout.HORIZONTAL);
+                            row.setGravity(Gravity.CENTER_VERTICAL);
+                            row.setPadding(0, Math.round(6 * d), 0, Math.round(6 * d));
+
+                            TextView tv = new TextView(requireContext());
+                            tv.setText("🎙️ " + (c.ts > 0 ? fmt.format(new Date(c.ts)) : c.date) + " (" + c.dur + "s)");
+                            tv.setTextColor(0xFF0F172A);
+                            tv.setTextSize(13f);
+                            row.addView(tv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                            MaterialButton btnPlay = new MaterialButton(requireContext());
+                            btnPlay.setText("▶ Play");
+                            btnPlay.setOnClickListener(v -> {
+                                stopSosAudioPlayer();
+                                try {
+                                    byte[] bytes = Base64.decode(c.b64, Base64.DEFAULT);
+                                    sosAudioTempFile = new File(requireContext().getCacheDir(), "sos_play_" + System.currentTimeMillis() + ".3gp");
+                                    try (FileOutputStream fos = new FileOutputStream(sosAudioTempFile)) {
+                                        fos.write(bytes);
+                                    }
+                                    sosAudioPlayer = new MediaPlayer();
+                                    sosAudioPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                            .build());
+                                    sosAudioPlayer.setDataSource(sosAudioTempFile.getAbsolutePath());
+                                    sosAudioPlayer.setOnCompletionListener(mp -> {
+                                        btnPlay.setText("▶ Play");
+                                        stopSosAudioPlayer();
+                                    });
+                                    sosAudioPlayer.prepare();
+                                    sosAudioPlayer.start();
+                                    btnPlay.setText("⏹ Playing");
+                                } catch (Exception e) {
+                                    toast("অডিও প্লে করা যায়নি");
+                                }
+                            });
+                            row.addView(btnPlay);
+                            list.addView(row);
+                        }
+                    }
+
+                    @Override public void onCancelled(@NonNull DatabaseError error) {
+                        if (isAdded()) pb.setVisibility(View.GONE);
+                    }
+                });
+    }
+
+    private void showAuditLogDialog() {
+        if (!isAdded()) return;
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(Math.round(16 * d), Math.round(8 * d), Math.round(16 * d), Math.round(8 * d));
+
+        ProgressBar pb = new ProgressBar(requireContext());
+        container.addView(pb);
+
+        ScrollView scroll = new ScrollView(requireContext());
+        LinearLayout list = new LinearLayout(requireContext());
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        container.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.round(320 * d)));
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("📜 Anti-Tamper Audit Log")
+                .setView(container)
+                .setPositiveButton("Close", null)
+                .show();
+
+        FirebaseDatabase.getInstance().getReference("devices").child(deviceId).child("auditLog")
+                .limitToLast(40)
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot snapshot) {
+                        if (!isAdded()) return;
+                        pb.setVisibility(View.GONE);
+                        class Audit {
+                            String type, details;
+                            long time;
+                        }
+                        List<Audit> audits = new ArrayList<>();
+                        for (DataSnapshot c : snapshot.getChildren()) {
+                            Audit a = new Audit();
+                            a.type = c.child("type").getValue(String.class);
+                            a.details = c.child("details").getValue(String.class);
+                            Long t = c.child("time").getValue(Long.class);
+                            a.time = t != null ? t : 0L;
+                            audits.add(a);
+                        }
+                        Collections.sort(audits, (a, b) -> Long.compare(b.time, a.time));
+                        if (audits.isEmpty()) {
+                            TextView empty = new TextView(requireContext());
+                            empty.setText("কোনো টেম্পারিং লগ পাওয়া যায়নি।");
+                            empty.setGravity(Gravity.CENTER);
+                            empty.setPadding(0, Math.round(24 * d), 0, Math.round(24 * d));
+                            list.addView(empty);
+                            return;
+                        }
+                        SimpleDateFormat fmt = new SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault());
+                        for (Audit a : audits) {
+                            TextView tv = new TextView(requireContext());
+                            tv.setText("🚨 " + (a.type != null ? a.type : "ALERT") + "\n"
+                                    + (a.details != null ? a.details : "") + "\n"
+                                    + (a.time > 0 ? fmt.format(new Date(a.time)) : ""));
+                            tv.setTextSize(13f);
+                            tv.setTextColor(0xFF0F172A);
+                            tv.setPadding(0, Math.round(8 * d), 0, Math.round(8 * d));
+                            list.addView(tv);
+                        }
+                    }
+
+                    @Override public void onCancelled(@NonNull DatabaseError error) {
+                        if (isAdded()) pb.setVisibility(View.GONE);
+                    }
+                });
+    }
+}
