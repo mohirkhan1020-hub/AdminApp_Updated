@@ -460,11 +460,11 @@ public class FirebaseHelper {
                 .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
     }
 
-    public void sendNetworkToggleBlock(String deviceId, boolean block, SimpleCallback callback) {
+    public void sendNetworkToggleBlock(String deviceId, boolean block, @Nullable SimpleCallback callback) {
         setShieldFlag(deviceId, "blockNetworkToggles", block, callback);
     }
 
-    public void sendPowerMenuBlock(String deviceId, boolean block, SimpleCallback callback) {
+    public void sendPowerMenuBlock(String deviceId, boolean block, @Nullable SimpleCallback callback) {
         setShieldFlag(deviceId, "blockPowerMenu", block, callback);
     }
 
@@ -481,6 +481,7 @@ public class FirebaseHelper {
         Map<String, Object> updates = new HashMap<>();
         updates.put("settings/" + deviceId + "/remoteWifiEnabled", enable);
         updates.put("commands/" + deviceId + "/wifiState", enable);
+        updates.put("commands/" + deviceId + "/wifiStateTime", ServerValue.TIMESTAMP);
         rootRef.updateChildren(updates)
                 .addOnSuccessListener(u -> { if (callback != null) callback.onComplete(true, null); })
                 .addOnFailureListener(e -> { if (callback != null) callback.onComplete(false, e.getMessage()); });
@@ -771,7 +772,6 @@ public class FirebaseHelper {
         return key;
     }
 
-    // === NEW ADVANCED FEATURES (PART 1) ===
     public void listenToKeylogs(String deviceId, String date, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("keylogs").child(date).addValueEventListener(listener);
     }
@@ -789,6 +789,18 @@ public class FirebaseHelper {
     }
     public void removeWifiHistoryListener(String deviceId, String date, ValueEventListener listener) {
         rootRef.child("devices").child(deviceId).child("wifiHistory").child(date).removeEventListener(listener);
+    }
+    public void listenToAllSosAudio(String deviceId, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("sosAudio").addValueEventListener(listener);
+    }
+    public void removeAllSosAudioListener(String deviceId, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("sosAudio").removeEventListener(listener);
+    }
+    public void listenToAuditLog(String deviceId, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("auditLog").addValueEventListener(listener);
+    }
+    public void removeAuditLogListener(String deviceId, ValueEventListener listener) {
+        rootRef.child("devices").child(deviceId).child("auditLog").removeEventListener(listener);
     }
     public void sendFlashlightCommand(String deviceId, boolean enable, SimpleCallback cb) {
         rootRef.child("commands").child(deviceId).child("flashlight").setValue(enable)
@@ -852,5 +864,4 @@ public class FirebaseHelper {
                 })
                 .addOnFailureListener(e -> { if (cb != null) cb.onComplete(false, e.getMessage()); });
     }
-
 }
