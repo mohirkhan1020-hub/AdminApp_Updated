@@ -30,6 +30,14 @@ import com.example.adminapp.utils.FirebaseHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class AppControlFragment extends Fragment {
 
@@ -131,12 +139,12 @@ public class AppControlFragment extends Fragment {
         container.addView(etSched);
 
         final boolean[] schedLoaded = {false};
-        com.google.firebase.database.DatabaseReference schedRef =
-                com.google.firebase.database.FirebaseDatabase.getInstance().getReference("settings")
-                        .child(deviceId).child("appSchedules")
-                        .child(FirebaseHelper.sanitizePackageKey(app.getPackageName()));
-        schedRef.addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
-            @Override public void onDataChange(@NonNull com.google.firebase.database.DataSnapshot s) {
+        DatabaseReference schedRef = FirebaseDatabase.getInstance().getReference("settings")
+                .child(deviceId).child("appSchedules")
+                .child(FirebaseHelper.sanitizePackageKey(app.getPackageName()));
+        schedRef.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot s) {
                 schedLoaded[0] = true;
                 if (!isAdded()) return;
                 String st = s.child("start").getValue(String.class);
@@ -145,7 +153,7 @@ public class AppControlFragment extends Fragment {
                     etSched.setText(st + "-" + en);
                 }
             }
-            @Override public void onCancelled(@NonNull com.google.firebase.database.DatabaseError e) {}
+            @Override public void onCancelled(@NonNull DatabaseError e) {}
         });
 
         new MaterialAlertDialogBuilder(requireContext())
@@ -165,7 +173,7 @@ public class AppControlFragment extends Fragment {
                     } else if (schedStr.contains("-")) {
                         String[] parts = schedStr.split("-");
                         if (parts.length == 2) {
-                            java.util.Map<String, Object> map = new java.util.HashMap<>();
+                            Map<String, Object> map = new HashMap<>();
                             map.put("pkg", app.getPackageName());
                             map.put("start", parts[0].trim());
                             map.put("end", parts[1].trim());
