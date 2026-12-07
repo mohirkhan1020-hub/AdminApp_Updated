@@ -74,7 +74,6 @@ public class ChoreManagerActivity extends AppCompatActivity {
         int p = dp(14);
         body.setPadding(p, p, p, dp(24));
 
-        // Create Task Card
         MaterialCardView createCard = makeCard(Color.WHITE, Color.parseColor("#CBD5E1"));
         LinearLayout createInner = new LinearLayout(this);
         createInner.setOrientation(LinearLayout.VERTICAL);
@@ -112,6 +111,7 @@ public class ChoreManagerActivity extends AppCompatActivity {
 
             btnAssign.setEnabled(false);
             firebaseHelper.createChoreTask(deviceId, title, bonus, (ok, msg) -> {
+                if (isFinishing() || isDestroyed()) return;
                 btnAssign.setEnabled(true);
                 if (ok) {
                     etTitle.setText("");
@@ -166,7 +166,9 @@ public class ChoreManagerActivity extends AppCompatActivity {
                 Collections.sort(list, (a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
                 renderTasks(list);
             }
-            @Override public void onCancelled(@NonNull DatabaseError error) { progressBar.setVisibility(View.GONE); }
+            @Override public void onCancelled(@NonNull DatabaseError error) {
+                if (!isFinishing() && !isDestroyed()) progressBar.setVisibility(View.GONE);
+            }
         };
         firebaseHelper.listenToChoreTasks(deviceId, tasksListener);
     }
@@ -210,22 +212,24 @@ public class ChoreManagerActivity extends AppCompatActivity {
                 MaterialButton btnApprove = new MaterialButton(this);
                 btnApprove.setText("✅ Approve (+" + t.getRewardMinutes() + "m)");
                 btnApprove.setBackgroundColor(Color.parseColor("#059669"));
-                btnApprove.setOnClickListener(v -> {
-                    firebaseHelper.updateChoreTaskStatus(deviceId, t.getId(), "APPROVED", t.getRewardMinutes(), (ok, m) -> {
-                        Toast.makeText(this, "অনুমোদিত! শিশুর ফোনে +" + t.getRewardMinutes() + " মি. যোগ হয়েছে।", Toast.LENGTH_LONG).show();
-                    });
-                });
+                btnApprove.setOnClickListener(v ->
+                        firebaseHelper.updateChoreTaskStatus(deviceId, t.getId(), "APPROVED", t.getRewardMinutes(), (ok, m) -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                Toast.makeText(this, "অনুমোদিত! শিশুর ফোনে +" + t.getRewardMinutes() + " মি. যোগ হয়েছে।", Toast.LENGTH_LONG).show();
+                            }
+                        }));
 
                 MaterialButton btnReject = new MaterialButton(this);
                 btnReject.setText("❌ Reject");
                 btnReject.setBackgroundColor(Color.parseColor("#DC2626"));
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 rlp.leftMargin = dp(8);
-                btnReject.setOnClickListener(v -> {
-                    firebaseHelper.updateChoreTaskStatus(deviceId, t.getId(), "REJECTED", 0, (ok, m) -> {
-                        Toast.makeText(this, "টাস্কটি রিজেক্ট করা হয়েছে।", Toast.LENGTH_SHORT).show();
-                    });
-                });
+                btnReject.setOnClickListener(v ->
+                        firebaseHelper.updateChoreTaskStatus(deviceId, t.getId(), "REJECTED", 0, (ok, m) -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                Toast.makeText(this, "টাস্কটি রিজেক্ট করা হয়েছে।", Toast.LENGTH_SHORT).show();
+                            }
+                        }));
 
                 btnRow.addView(btnApprove, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
                 btnRow.addView(btnReject, rlp);
