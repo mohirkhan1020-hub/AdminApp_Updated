@@ -46,6 +46,7 @@ public class AppControlFragment extends Fragment {
     private AppListAdapter adapter;
     private ProgressBar progressApps;
     private TextView tvNoApps;
+    private FirebaseHelper firebaseHelper;
 
     public static AppControlFragment newInstance(String deviceId) {
         AppControlFragment f = new AppControlFragment();
@@ -67,6 +68,7 @@ public class AppControlFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         if (getArguments() != null) deviceId = getArguments().getString(ARG_ID, "");
 
+        firebaseHelper = new FirebaseHelper(requireContext());
         TextInputEditText etSearch = view.findViewById(R.id.etSearchApps);
         RecyclerView rvApps = view.findViewById(R.id.rvApps);
         progressApps = view.findViewById(R.id.progressApps);
@@ -75,6 +77,15 @@ public class AppControlFragment extends Fragment {
 
         adapter = new AppListAdapter();
         adapter.setOnAppOptionsClickListener(this::showAppOptionsDialog);
+        adapter.setOnBlockToggleListener((app, isBlocked) ->
+                firebaseHelper.saveAppControlSettings(deviceId, adapter.getAllApps(), (ok, msg) -> {
+                    if (isAdded()) {
+                        Toast.makeText(requireContext(),
+                                ok ? (app.getAppName() + (isBlocked ? " blocked" : " unblocked")) : msg,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                }));
+
         rvApps.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvApps.setAdapter(adapter);
 
@@ -98,7 +109,6 @@ public class AppControlFragment extends Fragment {
             @Override public void afterTextChanged(Editable s) {}
         });
 
-        FirebaseHelper firebaseHelper = new FirebaseHelper(requireContext());
         fabSave.setOnClickListener(v ->
                 firebaseHelper.saveAppControlSettings(deviceId, adapter.getAllApps(), (ok, msg) -> {
                     if (isAdded()) {
@@ -182,6 +192,11 @@ public class AppControlFragment extends Fragment {
                         }
                     }
                     adapter.notifyItemChanged(position);
+                    firebaseHelper.saveAppControlSettings(deviceId, adapter.getAllApps(), (ok, msg) -> {
+                        if (isAdded() && ok) {
+                            Toast.makeText(requireContext(), "Saved!", Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
