@@ -99,13 +99,14 @@ public class HomeFragment extends Fragment {
     private boolean isGrayscaleOn = false;
     private boolean proBannerAdded = false;
 
-    // 4 Security & Anti-Bypass Tile states
+    // 4 Security & Anti-Bypass Tile states & switches
     private boolean networkTogglesBlocked = true;
     private boolean powerMenuBlocked = true;
     private boolean googleSearchBlocked = false;
     private boolean remoteWifiEnabled = true;
 
     private TextView tvTileWifiDataStatus, tvTilePowerStatus, tvTileGoogleStatus, tvTileRemoteWifiStatus;
+    private SwitchMaterial swTileWifiData, swTilePower, swTileGoogle, swTileRemoteWifi;
 
     private SwitchMaterial switchInstantBlock, switchAntiUninstall;
     private SwitchMaterial switchGoogleSearchBlock, switchGuardSettingsHome, switchGuardPlayStoreHome;
@@ -240,6 +241,25 @@ public class HomeFragment extends Fragment {
         addSecurityControlsBanner(view);
     }
 
+    private SwitchMaterial attachTileSwitch(MaterialCardView card) {
+        if (card.getChildCount() > 0 && card.getChildAt(0) instanceof LinearLayout) {
+            LinearLayout inner = (LinearLayout) card.getChildAt(0);
+            View existing = inner.findViewWithTag("sec_tile_switch");
+            if (existing instanceof SwitchMaterial) return (SwitchMaterial) existing;
+
+            SwitchMaterial sw = new SwitchMaterial(requireContext());
+            sw.setTag("sec_tile_switch");
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Math.round(4 * getResources().getDisplayMetrics().density);
+            sw.setLayoutParams(lp);
+            inner.addView(sw);
+            return sw;
+        }
+        return null;
+    }
+
     private void bindSecurityTileCards(View root) {
         List<MaterialCardView> cards = new ArrayList<>();
         collectCards(root, cards);
@@ -269,49 +289,72 @@ public class HomeFragment extends Fragment {
 
             card.setClickable(true);
             card.setFocusable(true);
+            SwitchMaterial tileSw = attachTileSwitch(card);
 
             if (title.equalsIgnoreCase("Wi-Fi / Data Lock")) {
                 tvTileWifiDataStatus = statusTv;
-                card.setOnClickListener(v -> {
-                    boolean next = !networkTogglesBlocked;
-                    networkTogglesBlocked = next;
-                    updateSecurityTileTexts();
-                    firebaseHelper.sendNetworkToggleBlock(deviceId, next, (ok, m) -> {
-                        if (isAdded()) toast(next ? "Wi-Fi / Data Lock ON" : "Wi-Fi / Data Lock OFF");
+                swTileWifiData = tileSw;
+                if (swTileWifiData != null) {
+                    swTileWifiData.setOnCheckedChangeListener((b, checked) -> {
+                        if (isUpdatingUi) return;
+                        networkTogglesBlocked = checked;
+                        updateSecurityTileTexts();
+                        firebaseHelper.sendNetworkToggleBlock(deviceId, checked, (ok, m) -> {
+                            if (isAdded()) toast(checked ? "Wi-Fi / Data Lock ON" : "Wi-Fi / Data Lock OFF");
+                        });
                     });
+                }
+                card.setOnClickListener(v -> {
+                    if (swTileWifiData != null) swTileWifiData.setChecked(!networkTogglesBlocked);
                 });
             } else if (title.equalsIgnoreCase("Power Button Lock")) {
                 tvTilePowerStatus = statusTv;
-                if (iconTv != null) {
-                    iconTv.setText("🔌");
+                swTilePower = tileSw;
+                if (iconTv != null) iconTv.setText("🔌");
+                if (swTilePower != null) {
+                    swTilePower.setOnCheckedChangeListener((b, checked) -> {
+                        if (isUpdatingUi) return;
+                        powerMenuBlocked = checked;
+                        updateSecurityTileTexts();
+                        firebaseHelper.sendPowerMenuBlock(deviceId, checked, (ok, m) -> {
+                            if (isAdded()) toast(checked ? "Power Button Lock ON" : "Power Button Lock OFF");
+                        });
+                    });
                 }
                 card.setOnClickListener(v -> {
-                    boolean next = !powerMenuBlocked;
-                    powerMenuBlocked = next;
-                    updateSecurityTileTexts();
-                    firebaseHelper.sendPowerMenuBlock(deviceId, next, (ok, m) -> {
-                        if (isAdded()) toast(next ? "Power Button Lock ON" : "Power Button Lock OFF");
-                    });
+                    if (swTilePower != null) swTilePower.setChecked(!powerMenuBlocked);
                 });
             } else if (title.equalsIgnoreCase("Google Search")) {
                 tvTileGoogleStatus = statusTv;
-                card.setOnClickListener(v -> {
-                    boolean next = !googleSearchBlocked;
-                    googleSearchBlocked = next;
-                    updateSecurityTileTexts();
-                    firebaseHelper.sendGoogleSearchBlock(deviceId, next, (ok, m) -> {
-                        if (isAdded()) toast(next ? "Google Search Blocked" : "Google Search Allowed (YT Filter ON)");
+                swTileGoogle = tileSw;
+                if (swTileGoogle != null) {
+                    swTileGoogle.setOnCheckedChangeListener((b, checked) -> {
+                        if (isUpdatingUi) return;
+                        googleSearchBlocked = checked;
+                        updateSecurityTileTexts();
+                        firebaseHelper.sendGoogleSearchBlock(deviceId, checked, (ok, m) -> {
+                            if (isAdded()) toast(checked ? "Google Search Blocked" : "Google Search Allowed (YT Filter ON)");
+                        });
                     });
+                }
+                card.setOnClickListener(v -> {
+                    if (swTileGoogle != null) swTileGoogle.setChecked(!googleSearchBlocked);
                 });
             } else if (title.equalsIgnoreCase("Remote Wi-Fi")) {
                 tvTileRemoteWifiStatus = statusTv;
-                card.setOnClickListener(v -> {
-                    boolean next = !remoteWifiEnabled;
-                    remoteWifiEnabled = next;
-                    updateSecurityTileTexts();
-                    firebaseHelper.sendRemoteWifiToggle(deviceId, next, (ok, m) -> {
-                        if (isAdded()) toast(next ? "Remote Wi-Fi: ON command sent" : "Remote Wi-Fi: OFF command sent");
+                swTileRemoteWifi = tileSw;
+                if (swTileRemoteWifi != null) {
+                    swTileRemoteWifi.setOnCheckedChangeListener((b, checked) -> {
+                        if (isUpdatingUi) return;
+                        remoteWifiEnabled = checked;
+                        updateSecurityTileTexts();
+                        firebaseHelper.sendRemoteWifiToggle(deviceId, checked, (ok, m) -> {
+                            if (isAdded()) toast(checked ? "Remote Wi-Fi: ON command sent" : "Remote Wi-Fi: OFF command sent");
+                        });
                     });
+                }
+                card.setOnClickListener(v -> {
+                    if (swTileRemoteWifi != null) swTileRemoteWifi.setChecked(!remoteWifiEnabled);
                 });
             }
         }
@@ -319,22 +362,32 @@ public class HomeFragment extends Fragment {
     }
 
     private void updateSecurityTileTexts() {
+        boolean prevUpdating = isUpdatingUi;
+        isUpdatingUi = true;
         if (tvTileWifiDataStatus != null) {
             tvTileWifiDataStatus.setText(networkTogglesBlocked ? "LOCKED" : "UNLOCKED");
             tvTileWifiDataStatus.setTextColor(networkTogglesBlocked ? 0xFF059669 : 0xFFDC2626);
         }
+        if (swTileWifiData != null) swTileWifiData.setChecked(networkTogglesBlocked);
+
         if (tvTilePowerStatus != null) {
             tvTilePowerStatus.setText(powerMenuBlocked ? "LOCKED" : "UNLOCKED");
             tvTilePowerStatus.setTextColor(powerMenuBlocked ? 0xFF059669 : 0xFFDC2626);
         }
+        if (swTilePower != null) swTilePower.setChecked(powerMenuBlocked);
+
         if (tvTileGoogleStatus != null) {
             tvTileGoogleStatus.setText(googleSearchBlocked ? "BLOCKED" : "YT FILTER ON");
             tvTileGoogleStatus.setTextColor(googleSearchBlocked ? 0xFFDC2626 : 0xFF4F46E5);
         }
+        if (swTileGoogle != null) swTileGoogle.setChecked(googleSearchBlocked);
+
         if (tvTileRemoteWifiStatus != null) {
             tvTileRemoteWifiStatus.setText(remoteWifiEnabled ? "WIFI ON" : "WIFI OFF");
             tvTileRemoteWifiStatus.setTextColor(remoteWifiEnabled ? 0xFF059669 : 0xFF64748B);
         }
+        if (swTileRemoteWifi != null) swTileRemoteWifi.setChecked(remoteWifiEnabled);
+        isUpdatingUi = prevUpdating;
     }
 
     private void collectCards(View v, List<MaterialCardView> out) {
